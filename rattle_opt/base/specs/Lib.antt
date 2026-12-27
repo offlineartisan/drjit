@@ -1,0 +1,125 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+-- Exact IEEE-754 Regime B specifications for Dr.Jit's RGB -> Hue / HSV / HSL conversions
+-- (`include/drjit/color.h`: `drjit::detail::rgb_to_hue`, `rgb_to_hsv`, `rgb_to_hsl`).
+
+from Prim.Native.Nat use ℕ
+pub from Rattle.dsp_core.specs use
+    clane_f32, clane_f64, lane_f32, lane_f64, robust_max_spec, robust_min_spec, zero32, zero64
+from RattleIeee.Arithmetic use Rounding, add, div, mul, sub, to_whole, toward_negative
+from RattleIeee.Compare use eq, lt
+from RattleIeee.Float use Float, Format, binary32, binary64, canonicalize, fin, with_sign
+from RattleIntegers.Integer use negsuc, pos
+from std.Bool use cond, false
+
+pub from RattleIeee.Float use canonicalize
+
+-- Exact IEEE-754 dyadic constants (identical representation in binary32 and binary64).
+abbrev pub zero_f : Float
+zero_f = fin false 0 (pos 0)
+
+abbrev pub half_f : Float
+half_f = fin false 1 (negsuc 0)
+
+abbrev pub one_f : Float
+one_f = fin false 1 (pos 0)
+
+-- Match the normalized odd significands of the IEEE literals in splat.
+abbrev pub two_f : Float
+two_f = fin false 1 (pos 1)
+
+abbrev pub four_f : Float
+four_f = fin false 1 (pos 2)
+
+-- Exact IEEE-754 `float(1.0 / 6.0)` (`0x3e2aaaab` = 11184811 * 2^-26)
+-- and `double(1.0 / 6.0)` (`0x3fc5555555555555` = 6004799503160661 * 2^-55).
+abbrev pub sixth32_f : Float
+sixth32_f = fin false 11184811 (negsuc 25)
+
+abbrev pub sixth64_f : Float
+sixth64_f = fin false 6004799503160661 (negsuc 54)
+
+-- Three-channel max / min using dsp_core's exact branchless IEEE-754 robust_max/min.
+abbrev pub cmax3_spec : Float → Float → Float → Float
+cmax3_spec r g b = robust_max_spec (robust_max_spec r g) b
+
+abbrev pub cmin3_spec : Float → Float → Float → Float
+cmin3_spec r g b = robust_min_spec (robust_min_spec r g) b
+
+abbrev pub wrap_hue_spec : Format → Float → Float
+wrap_hue_spec fmt h = sub fmt h (to_whole toward_negative fmt h)
+
+-- Upstream 3-division `drjit::detail::rgb_to_hue` specification (include/drjit/color.h:116-134).
+abbrev pub rgb_to_hue_base_spec : Format → Float → Float → Float → Float → Float
+rgb_to_hue_base_spec fmt sixth r g b =
+    let cmax = cmax3_spec r g b in
+    let cmin = cmin3_spec r g b in
+    let delta = sub fmt cmax cmin in
+    let nz = lt zero_f delta in
+    let ds = cond nz delta one_f in
+    let h_raw =
+      cond (eq cmax r) (div fmt (sub fmt g b) ds)
+        (cond (eq cmax g) (add fmt two_f (div fmt (sub fmt b r) ds))
+          (add fmt four_f (div fmt (sub fmt r g) ds))) in
+    let h = cond nz (mul fmt h_raw sixth) zero_f in
+    wrap_hue_spec fmt h
+
+-- Factored 1-division `rgb_to_hue` specification: selects numerator and offset, performs 1 division.
+abbrev pub rgb_to_hue_factored_spec : Format → Float → Float → Float → Float → Float
+rgb_to_hue_factored_spec fmt sixth r g b =
+    let cmax = cmax3_spec r g b in
+    let cmin = cmin3_spec r g b in
+    let delta = sub fmt cmax cmin in
+    let nz = lt zero_f delta in
+    let ds = cond nz delta one_f in
+    let is_r = eq cmax r in
+    let is_g = eq cmax g in
+    let num = cond is_r (sub fmt g b) (cond is_g (sub fmt b r) (sub fmt r g)) in
+    let off = cond is_r zero_f (cond is_g two_f four_f) in
+    let h_raw = add fmt (div fmt num ds) off in
+    let h = cond nz (mul fmt h_raw sixth) zero_f in
+    wrap_hue_spec fmt h
+
+abbrev pub rgb_to_hue32_spec : Float → Float → Float → Float
+rgb_to_hue32_spec = rgb_to_hue_base_spec binary32 sixth32_f
+
+abbrev pub rgb_to_hue64_spec : Float → Float → Float → Float
+rgb_to_hue64_spec = rgb_to_hue_base_spec binary64 sixth64_f
+
+-- Saturation for HSV (`include/drjit/color.h:203-205`).
+abbrev pub rgb_to_hsv_s_spec : Format → Float → Float → Float → Float
+rgb_to_hsv_s_spec fmt r g b =
+    let cmax = cmax3_spec r g b in
+    let cmin = cmin3_spec r g b in
+    let nz = lt zero_f cmax in
+    cond nz (div fmt (sub fmt cmax cmin) (cond nz cmax one_f)) zero_f
+
+abbrev pub rgb_to_hsv_s32_spec : Float → Float → Float → Float
+rgb_to_hsv_s32_spec = rgb_to_hsv_s_spec binary32
+
+abbrev pub rgb_to_hsv_s64_spec : Float → Float → Float → Float
+rgb_to_hsv_s64_spec = rgb_to_hsv_s_spec binary64
+
+-- Lightness and saturation for HSL (`include/drjit/color.h:239-243`).
+abbrev pub rgb_to_hsl_l_spec : Format → Float → Float → Float → Float
+rgb_to_hsl_l_spec fmt r g b = mul fmt (add fmt (cmax3_spec r g b) (cmin3_spec r g b)) half_f
+
+abbrev pub rgb_to_hsl_s_spec : Format → Float → Float → Float → Float
+rgb_to_hsl_s_spec fmt r g b =
+    let cmax = cmax3_spec r g b in
+    let cmin = cmin3_spec r g b in
+    let sum_mm = add fmt cmax cmin in
+    let denom = sub fmt one_f (with_sign false (sub fmt sum_mm one_f)) in
+    let nz = lt zero_f denom in
+    cond nz (div fmt (sub fmt cmax cmin) (cond nz denom one_f)) zero_f
+
+abbrev pub rgb_to_hsl_l32_spec : Float → Float → Float → Float
+rgb_to_hsl_l32_spec = rgb_to_hsl_l_spec binary32
+
+abbrev pub rgb_to_hsl_s32_spec : Float → Float → Float → Float
+rgb_to_hsl_s32_spec = rgb_to_hsl_s_spec binary32
+
+abbrev pub rgb_to_hsl_l64_spec : Float → Float → Float → Float
+rgb_to_hsl_l64_spec = rgb_to_hsl_l_spec binary64
+
+abbrev pub rgb_to_hsl_s64_spec : Float → Float → Float → Float
+rgb_to_hsl_s64_spec = rgb_to_hsl_s_spec binary64

@@ -1,0 +1,166 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+-- Zero-axiom, format-generic IEEE-754 proof that Dr.Jit's factored 1-division `rgb_to_hue`
+-- is 0-ULP bit-exact to the upstream 3-division `rgb_to_hue` for ALL IEEE-754 binary32 and
+-- binary64 inputs (finite, subnormal, +-0, +-inf, and NaN).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌
+from Rattle.drjit_base.specs use
+    cmax3_spec, cmin3_spec, four_f, one_f, rgb_to_hue_base_spec, rgb_to_hue_factored_spec,
+    two_f, wrap_hue_spec, zero_f
+from RattleFloats.Proofs.Shapes use round_snaps
+from RattleIeee.Arithmetic use add, div, mul, sub, sum, to_whole, toward_negative
+from RattleIeee.Compare use eq, lt
+from RattleIeee.Float use Float, Format, binary32, binary64, canonical_nan, down, fin, inf, nan, up
+from RattleIeee.Round use round
+from RattleIntegers.Integer use pos, ℤ
+from RattleSep.Proofs.Ieee.Class use fits
+from RattleSep.Proofs.Ieee.Fits use div-fits, down_pos, up_pos
+from RattleTriples.Tests use T
+from native.Bool use ltb
+from native.Nat use mul-pos, mul_comm
+from std.Bool use Bool, cond, false, true
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- 1. Exact IEEE-754 commutativity of `add` for all floats (including +-0, +-inf, NaN).
+
+sum_comm : (f : Format) (s : Bool) (a : ℕ) (t : Bool) (b c : ℕ) → sum f s a t b c ≡ sum f t b s a c
+sum_comm f false a false b c = ap (λ k. round f false k c) omega
+sum_comm f true a true b c = ap (λ k. round f true k c) omega
+sum_comm f false a true b c =
+    let tri : (a < b) ⊎ (b < a) ⊎ (a ≡ b) = omega in
+    elim tri [
+      | inl ab ↦ grind_qf only ab
+      | inr rest ↦ elim rest [
+          | inl ba ↦ grind_qf only ba
+          | inr eq_ab ↦ grind_qf only eq_ab
+        ]
+    ]
+sum_comm f true a false b c =
+    let tri : (a < b) ⊎ (b < a) ⊎ (a ≡ b) = omega in
+    elim tri [
+      | inl ab ↦ grind_qf only ab
+      | inr rest ↦ elim rest [
+          | inl ba ↦ grind_qf only ba
+          | inr eq_ab ↦ grind_qf only eq_ab
+        ]
+    ]
+
+pub add_comm : (f : Format) (x y : Float) → add f x y ≡ add f y x
+add_comm _ (nan _ _ _) (nan _ _ _) = refl
+add_comm _ (nan _ _ _) (inf _) = refl
+add_comm _ (nan _ _ _) (fin _ _ _) = refl
+add_comm _ (inf _) (nan _ _ _) = refl
+add_comm _ (inf false) (inf false) = refl
+add_comm _ (inf false) (inf true) = refl
+add_comm _ (inf true) (inf false) = refl
+add_comm _ (inf true) (inf true) = refl
+add_comm _ (inf _) (fin _ _ _) = refl
+add_comm _ (fin _ _ _) (nan _ _ _) = refl
+add_comm _ (fin _ _ _) (inf _) = refl
+add_comm f (fin s m e) (fin t n d) =
+    sum_comm f s (m * up e * down d) t (n * up d * down e) (down e * down d)
+    ∙ ap (sum f t (n * up d * down e) s (m * up e * down d)) (mul_comm (down e) (down d))
+
+-- 2. Adding +0.0 to any representable float `q` (`T (fits f q)`) is the identity for every
+--    value except `-0.0` (which maps to `+0.0`), and `wrap_hue_spec` maps both `+-0.0 * sixth`
+--    to `+0.0` bit-for-bit.
+
+fits_signed_zero : (f : Format) (s : Bool) → T (fits f (fin s 0 (pos 0)))
+unfolding fits
+fits_signed_zero binary32 false = tt
+fits_signed_zero binary32 true = tt
+fits_signed_zero binary64 false = tt
+fits_signed_zero binary64 true = tt
+
+round_zero : (f : Format) (s : Bool) (c : ℕ) → 0 < c → round f s 0 c ≡ fin s 0 (pos 0)
+round_zero f s c c_pos =
+    round_snaps f s 0 (pos 0) 0 c (fits_signed_zero f s) c_pos (omega, omega)
+
+wrap_zeros_eq : (f : Format) → wrap_hue_spec f (fin false 0 (pos 0)) ≡ wrap_hue_spec f (fin true 0 (pos 0))
+wrap_zeros_eq binary32 = refl
+wrap_zeros_eq binary64 = refl
+
+mul_zero_signed :
+    (f : Format) (s : Bool) (e : ℤ) (sm : ℕ) (se : ℤ)
+    → mul f (fin s 0 e) (fin false sm se) ≡ fin s 0 (pos 0)
+mul_zero_signed f false e sm se =
+    ap (λ n. round f false n (down e * down se)) omega
+    ∙ round_zero f false (down e * down se) (mul-pos (down_pos e) (down_pos se))
+mul_zero_signed f true e sm se =
+    ap (λ n. round f true n (down e * down se)) omega
+    ∙ round_zero f true (down e * down se) (mul-pos (down_pos e) (down_pos se))
+
+pub wrap_mul_add_zero :
+    (f : Format) (sm : ℕ) (se : ℤ) (q : Float)
+    → T (fits f q)
+    → wrap_hue_spec f (mul f (add f q zero_f) (fin false sm se))
+      ≡ wrap_hue_spec f (mul f q (fin false sm se))
+wrap_mul_add_zero _ _ _ (nan _ _ _) _ = refl
+wrap_mul_add_zero _ _ _ (inf _) _ = refl
+wrap_mul_add_zero f sm se (fin false m e) held =
+    let h_add : add f (fin false m e) zero_f ≡ fin false m e =
+        ap (λ x. round f false x (down e * 1)) omega
+        ∙ ap (round f false (m * up e)) omega
+        ∙ round_snaps f false m e (m * up e) (down e) held (down_pos e) (omega, omega) in
+    ap (λ x. wrap_hue_spec f (mul f x (fin false sm se))) h_add
+wrap_mul_add_zero f sm se (fin true (suc m) e) held =
+    let pos_num : 0 < suc m * up e * 1 = omega only (mul-pos {m = suc m} {n = up e} omega (up_pos e)) in
+    let h_lt1 : ltb (suc m * up e * 1) 0 ≡ false = grind_qf in
+    let h_lt2 : ltb 0 (suc m * up e * 1) ≡ true = grind_qf only pos_num in
+    let h_sum : sum f true (suc m * up e * 1) false (0 * 1 * down e) (down e * 1)
+                ≡ round f true (suc m * up e) (down e) =
+        let w : 0 * 1 * down e ≡ 0 = omega in
+        let u : suc m * up e * 1 ≡ suc m * up e = omega in
+        let d : down e * 1 ≡ down e = omega in
+        let reduce : sum f true (suc m * up e * 1) false 0 (down e * 1)
+                     ≡ round f true (suc m * up e * 1) (down e * 1) =
+              grind_qf only (h_lt1, h_lt2) in
+        ap (λ y. sum f true (suc m * up e * 1) false y (down e * 1)) w
+        ∙ reduce ∙ ap (λ x. round f true x (down e * 1)) u ∙ ap (round f true (suc m * up e)) d in
+    let h_add : add f (fin true (suc m) e) zero_f ≡ fin true (suc m) e =
+        h_sum ∙ round_snaps f true (suc m) e (suc m * up e) (down e) held (down_pos e) (omega, omega) in
+    ap (λ x. wrap_hue_spec f (mul f x (fin false sm se))) h_add
+wrap_mul_add_zero f sm se (fin true zero e) _ =
+    let h_add : add f (fin true zero e) zero_f ≡ fin false 0 (pos 0) =
+        let z : 0 * up e * 1 ≡ 0 = omega in
+        let w : 0 * 1 * down e ≡ 0 = omega in
+        ap (λ x. sum f true x false (0 * 1 * down e) (down e * 1)) z
+        ∙ ap (λ y. sum f true 0 false y (down e * 1)) w
+        ∙ round_zero f false (down e * 1) (omega only (down_pos e)) in
+    ap (λ x. wrap_hue_spec f (mul f x (fin false sm se))) h_add
+    ∙ ap (wrap_hue_spec f) (mul_zero_signed f false (pos 0) sm se)
+    ∙ wrap_zeros_eq f
+    ∙ sym (ap (wrap_hue_spec f) (mul_zero_signed f true e sm se))
+
+-- 3. Main Theorem: Factored 1-division `rgb_to_hue` ≡ Upstream 3-division `rgb_to_hue` (0 ULP).
+
+hue_branch_equiv :
+    (f : Format) (sm : ℕ) (se : ℤ) (r g b ds : Float) (nz is_r is_g : Bool)
+    → let num = cond is_r (sub f g b) (cond is_g (sub f b r) (sub f r g)) in
+      let off = cond is_r zero_f (cond is_g two_f four_f) in
+      let h_base =
+        cond is_r (div f (sub f g b) ds)
+          (cond is_g (add f two_f (div f (sub f b r) ds))
+            (add f four_f (div f (sub f r g) ds))) in
+      wrap_hue_spec f (cond nz (mul f (add f (div f num ds) off) (fin false sm se)) zero_f)
+      ≡ wrap_hue_spec f (cond nz (mul f h_base (fin false sm se)) zero_f)
+hue_branch_equiv _ _ _ _ _ _ _ false _ _ = refl
+hue_branch_equiv f sm se r g b ds true true _ =
+    wrap_mul_add_zero f sm se (div f (sub f g b) ds) (div-fits f (sub f g b) ds)
+hue_branch_equiv f sm se r g b ds true false true =
+    ap (λ x. wrap_hue_spec f (mul f x (fin false sm se))) (add_comm f (div f (sub f b r) ds) two_f)
+hue_branch_equiv f sm se r g b ds true false false =
+    ap (λ x. wrap_hue_spec f (mul f x (fin false sm se))) (add_comm f (div f (sub f r g) ds) four_f)
+
+pub rgb_to_hue_factored_eq_base :
+    (f : Format) (sm : ℕ) (se : ℤ) (r g b : Float)
+    → rgb_to_hue_factored_spec f (fin false sm se) r g b
+      ≡ rgb_to_hue_base_spec f (fin false sm se) r g b
+rgb_to_hue_factored_eq_base f sm se r g b =
+    let cmax = cmax3_spec r g b in
+    let cmin = cmin3_spec r g b in
+    let delta = sub f cmax cmin in
+    let nz = lt zero_f delta in
+    let ds = cond nz delta one_f in
+    hue_branch_equiv f sm se r g b ds nz (eq cmax r) (eq cmax g)

@@ -1,0 +1,9 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+-- Re-export exact upstream Regime B specs from `drjit_base` (0 duplicates of `dsp_core` or `base`).
+
+pub from Rattle.drjit_base.specs use
+    canonicalize, clane_f32, clane_f64, cmax3_spec, cmin3_spec, four_f, half_f, lane_f32,
+    lane_f64, one_f, rgb_to_hsl_l32_spec, rgb_to_hsl_l64_spec, rgb_to_hsl_s32_spec,
+    rgb_to_hsl_s64_spec, rgb_to_hsv_s32_spec, rgb_to_hsv_s64_spec, rgb_to_hue32_spec,
+    rgb_to_hue64_spec, rgb_to_hue_base_spec, rgb_to_hue_factored_spec, robust_max_spec,
+    robust_min_spec, sixth32_f, sixth64_f, two_f, wrap_hue_spec, zero32, zero64, zero_f

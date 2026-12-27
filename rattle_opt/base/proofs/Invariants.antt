@@ -1,0 +1,70 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.drjit_base.crate.given use
+    rgb_to_hsl_f32_batch_base-given, rgb_to_hsl_f64_batch_base-given,
+    rgb_to_hsv_f32_batch_base-given, rgb_to_hsv_f64_batch_base-given
+from Rattle.drjit_base.specs use
+    canonicalize, clane_f32, clane_f64, cmax3_spec, lane_f32, lane_f64, rgb_to_hsl_l32_spec,
+    rgb_to_hsl_l64_spec, rgb_to_hsl_s32_spec, rgb_to_hsl_s64_spec, rgb_to_hsv_s32_spec,
+    rgb_to_hsv_s64_spec, rgb_to_hue32_spec, rgb_to_hue64_spec
+from native.List use length
+from std.Path use ◌≡◌
+
+abbrev pub rgb_to_hsv_f32_batch_base {𝓁} : rgb_to_hsv_f32_batch_base-given {𝓁, _}
+rgb_to_hsv_f32_batch_base = record {
+  hsv32_base = λ now.
+    (now.i ≤ length now.r.now)
+    × (length now.h_out.old ≡ length now.r.now)
+    × (length now.s_out.old ≡ length now.r.now)
+    × (length now.v_out.old ≡ length now.r.now)
+    × ((k : ℕ) → k < now.i →
+        (clane_f32 now.h_out.old k ≡ rgb_to_hue32_spec (lane_f32 now.r.now k) (lane_f32 now.g.now k) (lane_f32 now.b.now k))
+        × (clane_f32 now.s_out.old k ≡ canonicalize (rgb_to_hsv_s32_spec (lane_f32 now.r.now k) (lane_f32 now.g.now k) (lane_f32 now.b.now k)))
+        × (lane_f32 now.v_out.old k ≡ cmax3_spec (lane_f32 now.r.now k) (lane_f32 now.g.now k) (lane_f32 now.b.now k)));
+  hsv32_base-measure = λ now. length now.r - now.i;
+}
+
+abbrev pub rgb_to_hsl_f32_batch_base {𝓁} : rgb_to_hsl_f32_batch_base-given {𝓁, _}
+rgb_to_hsl_f32_batch_base = record {
+  hsl32_base = λ now.
+    (now.i ≤ length now.r.now)
+    × (length now.h_out.old ≡ length now.r.now)
+    × (length now.s_out.old ≡ length now.r.now)
+    × (length now.l_out.old ≡ length now.r.now)
+    × ((k : ℕ) → k < now.i →
+        (clane_f32 now.h_out.old k ≡ rgb_to_hue32_spec (lane_f32 now.r.now k) (lane_f32 now.g.now k) (lane_f32 now.b.now k))
+        × (clane_f32 now.s_out.old k ≡ canonicalize (rgb_to_hsl_s32_spec (lane_f32 now.r.now k) (lane_f32 now.g.now k) (lane_f32 now.b.now k)))
+        × (clane_f32 now.l_out.old k ≡ rgb_to_hsl_l32_spec (lane_f32 now.r.now k) (lane_f32 now.g.now k) (lane_f32 now.b.now k)));
+  hsl32_base-measure = λ now. length now.r - now.i;
+}
+
+abbrev pub rgb_to_hsv_f64_batch_base {𝓁} : rgb_to_hsv_f64_batch_base-given {𝓁, _}
+rgb_to_hsv_f64_batch_base = record {
+  hsv64_base = λ now.
+    (now.i ≤ length now.r.now)
+    × (length now.h_out.old ≡ length now.r.now)
+    × (length now.s_out.old ≡ length now.r.now)
+    × (length now.v_out.old ≡ length now.r.now)
+    × ((k : ℕ) → k < now.i →
+        (clane_f64 now.h_out.old k ≡ rgb_to_hue64_spec (lane_f64 now.r.now k) (lane_f64 now.g.now k) (lane_f64 now.b.now k))
+        × (clane_f64 now.s_out.old k ≡ canonicalize (rgb_to_hsv_s64_spec (lane_f64 now.r.now k) (lane_f64 now.g.now k) (lane_f64 now.b.now k)))
+        × (lane_f64 now.v_out.old k ≡ cmax3_spec (lane_f64 now.r.now k) (lane_f64 now.g.now k) (lane_f64 now.b.now k)));
+  hsv64_base-measure = λ now. length now.r - now.i;
+}
+
+abbrev pub rgb_to_hsl_f64_batch_base {𝓁} : rgb_to_hsl_f64_batch_base-given {𝓁, _}
+rgb_to_hsl_f64_batch_base = record {
+  hsl64_base = λ now.
+    (now.i ≤ length now.r.now)
+    × (length now.h_out.old ≡ length now.r.now)
+    × (length now.s_out.old ≡ length now.r.now)
+    × (length now.l_out.old ≡ length now.r.now)
+    × ((k : ℕ) → k < now.i →
+        (clane_f64 now.h_out.old k ≡ rgb_to_hue64_spec (lane_f64 now.r.now k) (lane_f64 now.g.now k) (lane_f64 now.b.now k))
+        × (clane_f64 now.s_out.old k ≡ canonicalize (rgb_to_hsl_s64_spec (lane_f64 now.r.now k) (lane_f64 now.g.now k) (lane_f64 now.b.now k)))
+        × (clane_f64 now.l_out.old k ≡ rgb_to_hsl_l64_spec (lane_f64 now.r.now k) (lane_f64 now.g.now k) (lane_f64 now.b.now k)));
+  hsl64_base-measure = λ now. length now.r - now.i;
+}

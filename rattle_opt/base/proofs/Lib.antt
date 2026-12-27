@@ -1,0 +1,161 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌<◌
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.dsp_core.specs.Lanes use clane_f32, clane_f64, lane_f32, lane_f64
+from Rattle.dsp_core.specs.Lemmas.Canon use canon, canon_cond, cond_canon_l, to_whole-canon
+from Rattle.dsp_core.specs.Lemmas.SimdLanes use elem_lane_f32
+from Rattle.dsp_core.specs.Lemmas.SimdLanes64 use elem_lane_f64
+use Rattle.drjit_base.crate.needs
+from RattleIeee.Float use Float, canonicalize, with_sign
+from native.List use elements, length-set, set
+from std.Bool use false
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, ◌≡◌
+
+pub abs-canon : (x : Float) → canonicalize (with_sign false (canonicalize x)) ≡ canonicalize (with_sign false x)
+abs-canon _ = grind
+
+pub ruleset default_tactic = (with_elements, auto, canon, canon_cond, cond_canon_l, to_whole-canon, abs-canon, elements, length-set)
+
+pub rgb_to_hsv_f32_batch_base-hsv32_base-preserved {𝓁} : needs.rgb_to_hsv_f32_batch_base-hsv32_base-preserved-goal {𝓁}
+rgb_to_hsv_f32_batch_base-hsv32_base-preserved known =
+    let i = known.hsv32_base.i in
+    let prev = known.hsv32_base.invariant.4 in
+    let r = known.rgb_to_hsv_f32_scalar_base-h.result in
+    ( omega
+    , omega (length-set known.hsv32_base.h_out i r.0)
+    , omega (length-set known.hsv32_base.s_out i r.1)
+    , omega (length-set known.hsv32_base.v_out i r.2)
+    , λ k hlt.
+        let c : (k < i) ⊎ (k ≡ i) = omega in
+        elim c [
+          | inl lt_i ↦
+              let p = prev k lt_i in
+              ( grind only (elements, p.0, lt_i)
+              , grind only (elements, p.1, lt_i)
+              , grind only (elements, p.2, lt_i)
+              )
+          | inr eq_i ↦
+              let hh : lane_f32 (set known.hsv32_base.h_out i r.0) k ≡ r.0 =
+                  grind only (elements, eq_i, known.hsv32_base.invariant.1, known.hsv32_base-test.is, known.len-n.ensures.value) in
+              let hs : lane_f32 (set known.hsv32_base.s_out i r.1) k ≡ r.1 =
+                  grind only (elements, eq_i, known.hsv32_base.invariant.2, known.hsv32_base-test.is, known.len-n.ensures.value) in
+              let hv : lane_f32 (set known.hsv32_base.v_out i r.2) k ≡ r.2 =
+                  grind only (elements, eq_i, known.hsv32_base.invariant.3, known.hsv32_base-test.is, known.len-n.ensures.value) in
+              let er = elem_lane_f32 known.args.r.now i k known.element-r.value eq_i known.element-r.is in
+              let eg = elem_lane_f32 known.args.g.now i k known.element-g.value eq_i known.element-g.is in
+              let eb = elem_lane_f32 known.args.b.now i k known.element-b.value eq_i known.element-b.is in
+              ( grind_qf only (ap canonicalize hh, known.rgb_to_hsv_f32_scalar_base-h.ensures.h, er, eg, eb)
+              , grind_qf only (ap canonicalize hs, known.rgb_to_hsv_f32_scalar_base-h.ensures.s, er, eg, eb)
+              , grind_qf only (hv, known.rgb_to_hsv_f32_scalar_base-h.ensures.v, er, eg, eb)
+              )
+        ]
+    )
+
+pub rgb_to_hsl_f32_batch_base-hsl32_base-preserved {𝓁} : needs.rgb_to_hsl_f32_batch_base-hsl32_base-preserved-goal {𝓁}
+rgb_to_hsl_f32_batch_base-hsl32_base-preserved known =
+    let i = known.hsl32_base.i in
+    let prev = known.hsl32_base.invariant.4 in
+    let r = known.rgb_to_hsl_f32_scalar_base-h.result in
+    ( omega
+    , omega (length-set known.hsl32_base.h_out i r.0)
+    , omega (length-set known.hsl32_base.s_out i r.1)
+    , omega (length-set known.hsl32_base.l_out i r.2)
+    , λ k hlt.
+        let c : (k < i) ⊎ (k ≡ i) = omega in
+        elim c [
+          | inl lt_i ↦
+              let p = prev k lt_i in
+              ( grind only (elements, p.0, lt_i)
+              , grind only (elements, p.1, lt_i)
+              , grind only (elements, p.2, lt_i)
+              )
+          | inr eq_i ↦
+              let hh : lane_f32 (set known.hsl32_base.h_out i r.0) k ≡ r.0 =
+                  grind only (elements, eq_i, known.hsl32_base.invariant.1, known.hsl32_base-test.is, known.len-n.ensures.value) in
+              let hs : lane_f32 (set known.hsl32_base.s_out i r.1) k ≡ r.1 =
+                  grind only (elements, eq_i, known.hsl32_base.invariant.2, known.hsl32_base-test.is, known.len-n.ensures.value) in
+              let hl : lane_f32 (set known.hsl32_base.l_out i r.2) k ≡ r.2 =
+                  grind only (elements, eq_i, known.hsl32_base.invariant.3, known.hsl32_base-test.is, known.len-n.ensures.value) in
+              let er = elem_lane_f32 known.args.r.now i k known.element-r.value eq_i known.element-r.is in
+              let eg = elem_lane_f32 known.args.g.now i k known.element-g.value eq_i known.element-g.is in
+              let eb = elem_lane_f32 known.args.b.now i k known.element-b.value eq_i known.element-b.is in
+              ( grind_qf only (ap canonicalize hh, known.rgb_to_hsl_f32_scalar_base-h.ensures.h, er, eg, eb)
+              , grind_qf only (ap canonicalize hs, known.rgb_to_hsl_f32_scalar_base-h.ensures.s, er, eg, eb)
+              , grind_qf only (ap canonicalize hl, known.rgb_to_hsl_f32_scalar_base-h.ensures.l, er, eg, eb)
+              )
+        ]
+    )
+
+pub rgb_to_hsv_f64_batch_base-hsv64_base-preserved {𝓁} : needs.rgb_to_hsv_f64_batch_base-hsv64_base-preserved-goal {𝓁}
+rgb_to_hsv_f64_batch_base-hsv64_base-preserved known =
+    let i = known.hsv64_base.i in
+    let prev = known.hsv64_base.invariant.4 in
+    let r = known.rgb_to_hsv_f64_scalar_base-h.result in
+    ( omega
+    , omega (length-set known.hsv64_base.h_out i r.0)
+    , omega (length-set known.hsv64_base.s_out i r.1)
+    , omega (length-set known.hsv64_base.v_out i r.2)
+    , λ k hlt.
+        let c : (k < i) ⊎ (k ≡ i) = omega in
+        elim c [
+          | inl lt_i ↦
+              let p = prev k lt_i in
+              ( grind only (elements, p.0, lt_i)
+              , grind only (elements, p.1, lt_i)
+              , grind only (elements, p.2, lt_i)
+              )
+          | inr eq_i ↦
+              let hh : lane_f64 (set known.hsv64_base.h_out i r.0) k ≡ r.0 =
+                  grind only (elements, eq_i, known.hsv64_base.invariant.1, known.hsv64_base-test.is, known.len-n.ensures.value) in
+              let hs : lane_f64 (set known.hsv64_base.s_out i r.1) k ≡ r.1 =
+                  grind only (elements, eq_i, known.hsv64_base.invariant.2, known.hsv64_base-test.is, known.len-n.ensures.value) in
+              let hv : lane_f64 (set known.hsv64_base.v_out i r.2) k ≡ r.2 =
+                  grind only (elements, eq_i, known.hsv64_base.invariant.3, known.hsv64_base-test.is, known.len-n.ensures.value) in
+              let er = elem_lane_f64 known.args.r.now i k known.element-r.value eq_i known.element-r.is in
+              let eg = elem_lane_f64 known.args.g.now i k known.element-g.value eq_i known.element-g.is in
+              let eb = elem_lane_f64 known.args.b.now i k known.element-b.value eq_i known.element-b.is in
+              ( grind_qf only (ap canonicalize hh, known.rgb_to_hsv_f64_scalar_base-h.ensures.h, er, eg, eb)
+              , grind_qf only (ap canonicalize hs, known.rgb_to_hsv_f64_scalar_base-h.ensures.s, er, eg, eb)
+              , grind_qf only (hv, known.rgb_to_hsv_f64_scalar_base-h.ensures.v, er, eg, eb)
+              )
+        ]
+    )
+
+pub rgb_to_hsl_f64_batch_base-hsl64_base-preserved {𝓁} : needs.rgb_to_hsl_f64_batch_base-hsl64_base-preserved-goal {𝓁}
+rgb_to_hsl_f64_batch_base-hsl64_base-preserved known =
+    let i = known.hsl64_base.i in
+    let prev = known.hsl64_base.invariant.4 in
+    let r = known.rgb_to_hsl_f64_scalar_base-h.result in
+    ( omega
+    , omega (length-set known.hsl64_base.h_out i r.0)
+    , omega (length-set known.hsl64_base.s_out i r.1)
+    , omega (length-set known.hsl64_base.l_out i r.2)
+    , λ k hlt.
+        let c : (k < i) ⊎ (k ≡ i) = omega in
+        elim c [
+          | inl lt_i ↦
+              let p = prev k lt_i in
+              ( grind only (elements, p.0, lt_i)
+              , grind only (elements, p.1, lt_i)
+              , grind only (elements, p.2, lt_i)
+              )
+          | inr eq_i ↦
+              let hh : lane_f64 (set known.hsl64_base.h_out i r.0) k ≡ r.0 =
+                  grind only (elements, eq_i, known.hsl64_base.invariant.1, known.hsl64_base-test.is, known.len-n.ensures.value) in
+              let hs : lane_f64 (set known.hsl64_base.s_out i r.1) k ≡ r.1 =
+                  grind only (elements, eq_i, known.hsl64_base.invariant.2, known.hsl64_base-test.is, known.len-n.ensures.value) in
+              let hl : lane_f64 (set known.hsl64_base.l_out i r.2) k ≡ r.2 =
+                  grind only (elements, eq_i, known.hsl64_base.invariant.3, known.hsl64_base-test.is, known.len-n.ensures.value) in
+              let er = elem_lane_f64 known.args.r.now i k known.element-r.value eq_i known.element-r.is in
+              let eg = elem_lane_f64 known.args.g.now i k known.element-g.value eq_i known.element-g.is in
+              let eb = elem_lane_f64 known.args.b.now i k known.element-b.value eq_i known.element-b.is in
+              ( grind_qf only (ap canonicalize hh, known.rgb_to_hsl_f64_scalar_base-h.ensures.h, er, eg, eb)
+              , grind_qf only (ap canonicalize hs, known.rgb_to_hsl_f64_scalar_base-h.ensures.s, er, eg, eb)
+              , grind_qf only (ap canonicalize hl, known.rgb_to_hsl_f64_scalar_base-h.ensures.l, er, eg, eb)
+              )
+        ]
+    )

@@ -1,0 +1,501 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod HueEquiv
+
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.drjit_opt.crate.proofs.HueEquiv use rgb_to_hue_factored_eq_base
+from Rattle.dsp_core.specs.Lemmas.Canon use canon, canon_cond, cond_canon_l, to_whole-canon
+from RattleIeee.Float use Float, binary32, binary64, canonicalize, with_sign
+from RattleIntegers.Integer use negsuc
+from native.List use elements, length-set
+from std.Bool use false
+from std.Path use ◌≡◌
+
+use Rattle.drjit_opt.crate.needs
+from Rattle.dsp_core.specs.Lanes use lane_f32, lane_f64
+from Rattle.dsp_core.specs.Lemmas.SimdLanes use simd_lt, simd_select
+from Rattle.dsp_core.specs.Lemmas.SimdLanes64 use simd_lt64, simd_select64
+from RattleIeee.Compare use lt as flt
+from native.List use length, length-zip_with
+from std.Bool use cond
+from std.Path use ap, ◌∙◌
+
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌+◌, ◌-◌
+from Rattle.dsp_core.specs.Lanes use clane_f32, clane_f64
+from Rattle.dsp_core.specs.Lemmas.SimdLanes use elem_lane_f32, splat_lane_eq, simd_f32_op, simd_cmp, simd_abs, get_or-map-lt
+from Rattle.dsp_core.specs.Lemmas.SimdLanes64 use elem_lane_f64, simd_op64, simd_abs64, simd_cmp64, simd_floor64
+from RattleIeee.Arithmetic use add, sub, mul, div, to_whole, toward_negative
+from RattleIeee.Compare use eq
+from RattleIeee.Float use canonical_nan, Format
+from native.List use set, get_or-map, get_or
+from std.List use List, map
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use sym
+from Rattle.drjit_opt.specs use zero_f, one_f, two_f, four_f, half_f, sixth32_f, sixth64_f
+
+pub abs-canon-opt : (x : Float) → canonicalize (with_sign false (canonicalize x)) ≡ canonicalize (with_sign false x)
+abs-canon-opt _ = grind
+
+pub ruleset default_tactic = (with_elements, auto, canon, canon_cond, cond_canon_l, to_whole-canon, abs-canon-opt, elements, length-set)
+
+pub min_f32x8-returns {𝓁} : needs.min_f32x8-returns-goal {𝓁}
+min_f32x8-returns known l bound =
+    let cmp = simd_lt known.args.a known.args.b known.simd_lt.result l known.simd_lt.ensures.value omega omega in
+    let len = ap length known.simd_lt.ensures.value ∙ length-zip_with flt known.args.a known.args.b in
+    simd_select known.simd_lt.result known.args.a known.args.b known.select.result l known.select.ensures.value (omega len) omega omega
+    ∙ ap (λ flag. cond flag (lane_f32 known.args.a l) (lane_f32 known.args.b l)) cmp
+
+pub max_f32x8-returns {𝓁} : needs.max_f32x8-returns-goal {𝓁}
+max_f32x8-returns known l bound =
+    let cmp = simd_lt known.args.b known.args.a known.simd_lt.result l known.simd_lt.ensures.value omega omega in
+    let len = ap length known.simd_lt.ensures.value ∙ length-zip_with flt known.args.b known.args.a in
+    simd_select known.simd_lt.result known.args.a known.args.b known.select.result l known.select.ensures.value (omega len) omega omega
+    ∙ ap (λ flag. cond flag (lane_f32 known.args.a l) (lane_f32 known.args.b l)) cmp
+
+pub min_f64x4-returns {𝓁} : needs.min_f64x4-returns-goal {𝓁}
+min_f64x4-returns known l bound =
+    let cmp = simd_lt64 known.args.a known.args.b known.simd_lt.result l known.simd_lt.ensures.value omega omega in
+    let len = ap length known.simd_lt.ensures.value ∙ length-zip_with flt known.args.a known.args.b in
+    simd_select64 known.simd_lt.result known.args.a known.args.b known.select.result l known.select.ensures.value (omega len) omega omega
+    ∙ ap (λ flag. cond flag (lane_f64 known.args.a l) (lane_f64 known.args.b l)) cmp
+
+pub max_f64x4-returns {𝓁} : needs.max_f64x4-returns-goal {𝓁}
+max_f64x4-returns known l bound =
+    let cmp = simd_lt64 known.args.b known.args.a known.simd_lt.result l known.simd_lt.ensures.value omega omega in
+    let len = ap length known.simd_lt.ensures.value ∙ length-zip_with flt known.args.b known.args.a in
+    simd_select64 known.simd_lt.result known.args.a known.args.b known.select.result l known.select.ensures.value (omega len) omega omega
+    ∙ ap (λ flag. cond flag (lane_f64 known.args.a l) (lane_f64 known.args.b l)) cmp
+
+pub rgb_to_hue_f32_opt-returns-clause-h {𝓁} : needs.rgb_to_hue_f32_opt-returns-clause-h-goal {𝓁}
+rgb_to_hue_f32_opt-returns-clause-h known =
+    grind (default_tactic, rgb_to_hue_factored_eq_base binary32 11184811 (negsuc 25) known.args.r known.args.g known.args.b)
+
+pub rgb_to_hue_f64_opt-returns-clause-h {𝓁} : needs.rgb_to_hue_f64_opt-returns-clause-h-goal {𝓁}
+rgb_to_hue_f64_opt-returns-clause-h known =
+    grind (default_tactic, rgb_to_hue_factored_eq_base binary64 6004799503160661 (negsuc 54) known.args.r known.args.g known.args.b)
+
+-- Extract floor from the canonicalized SIMD result before wrapping hue.
+pub floor_lane : (fmt : Format) (a r : List Float) (l : ℕ)
+    → map canonicalize r ≡ map (to_whole toward_negative fmt) a
+    → l < length a → canonicalize (lane_f32 r l) ≡ to_whole toward_negative fmt (lane_f32 a l)
+floor_lane fmt a r l h bound =
+    sym (get_or-map r canonical_nan l canonicalize)
+    ∙ ap (λ xs. get_or xs l canonical_nan) h
+    ∙ get_or-map-lt (to_whole toward_negative fmt) a l canonical_nan canonical_nan bound
+
+-- A tail store leaves the preceding prefix intact and extends it by one.
+pub rgb_to_hsv_f32_batch_opt-hsv32_opt_tail-preserved {𝓁} : needs.rgb_to_hsv_f32_batch_opt-hsv32_opt_tail-preserved-goal {𝓁}
+rgb_to_hsv_f32_batch_opt-hsv32_opt_tail-preserved known =
+    let i = known.hsv32_opt_tail.i in
+    let prev = known.hsv32_opt_tail.invariant.4 in
+    let r = known.rgb_to_hsv_f32_scalar_opt-h.result in
+    ( omega
+    , omega (length-set known.hsv32_opt_tail.h_out i r.0)
+    , omega (length-set known.hsv32_opt_tail.s_out i r.1)
+    , omega (length-set known.hsv32_opt_tail.v_out i r.2)
+    , λ k hlt.
+        let c : (k < i) ⊎ (k ≡ i) = omega in
+        elim c [
+          | inl lt_i ↦
+              let p = prev k lt_i in
+              ( grind only (elements, p.0, lt_i)
+              , grind only (elements, p.1, lt_i)
+              , grind only (elements, p.2, lt_i)
+              )
+          | inr eq_i ↦
+              let hh : lane_f32 (set known.hsv32_opt_tail.h_out i r.0) k ≡ r.0 =
+                  grind only (elements, eq_i, known.hsv32_opt_tail.invariant.1, known.hsv32_opt_tail-test.is, known.len-n.ensures.value) in
+              let hs : lane_f32 (set known.hsv32_opt_tail.s_out i r.1) k ≡ r.1 =
+                  grind only (elements, eq_i, known.hsv32_opt_tail.invariant.2, known.hsv32_opt_tail-test.is, known.len-n.ensures.value) in
+              let hv : lane_f32 (set known.hsv32_opt_tail.v_out i r.2) k ≡ r.2 =
+                  grind only (elements, eq_i, known.hsv32_opt_tail.invariant.3, known.hsv32_opt_tail-test.is, known.len-n.ensures.value) in
+              let er = elem_lane_f32 known.args.r.now i k known.element-r.value eq_i known.element-r.is in
+              let eg = elem_lane_f32 known.args.g.now i k known.element-g.value eq_i known.element-g.is in
+              let eb = elem_lane_f32 known.args.b.now i k known.element-b.value eq_i known.element-b.is in
+              ( grind_qf only (ap canonicalize hh, known.rgb_to_hsv_f32_scalar_opt-h.ensures.h, er, eg, eb)
+              , grind_qf only (ap canonicalize hs, known.rgb_to_hsv_f32_scalar_opt-h.ensures.s, er, eg, eb)
+              , grind_qf only (hv, known.rgb_to_hsv_f32_scalar_opt-h.ensures.v, er, eg, eb)
+              )
+        ]
+    )
+
+pub rgb_to_hsl_f32_batch_opt-hsl32_opt_tail-preserved {𝓁} : needs.rgb_to_hsl_f32_batch_opt-hsl32_opt_tail-preserved-goal {𝓁}
+rgb_to_hsl_f32_batch_opt-hsl32_opt_tail-preserved known =
+    let i = known.hsl32_opt_tail.i in
+    let prev = known.hsl32_opt_tail.invariant.4 in
+    let r = known.rgb_to_hsl_f32_scalar_opt-h.result in
+    ( omega
+    , omega (length-set known.hsl32_opt_tail.h_out i r.0)
+    , omega (length-set known.hsl32_opt_tail.s_out i r.1)
+    , omega (length-set known.hsl32_opt_tail.l_out i r.2)
+    , λ k hlt.
+        let c : (k < i) ⊎ (k ≡ i) = omega in
+        elim c [
+          | inl lt_i ↦
+              let p = prev k lt_i in
+              ( grind only (elements, p.0, lt_i)
+              , grind only (elements, p.1, lt_i)
+              , grind only (elements, p.2, lt_i)
+              )
+          | inr eq_i ↦
+              let hh : lane_f32 (set known.hsl32_opt_tail.h_out i r.0) k ≡ r.0 =
+                  grind only (elements, eq_i, known.hsl32_opt_tail.invariant.1, known.hsl32_opt_tail-test.is, known.len-n.ensures.value) in
+              let hs : lane_f32 (set known.hsl32_opt_tail.s_out i r.1) k ≡ r.1 =
+                  grind only (elements, eq_i, known.hsl32_opt_tail.invariant.2, known.hsl32_opt_tail-test.is, known.len-n.ensures.value) in
+              let hl : lane_f32 (set known.hsl32_opt_tail.l_out i r.2) k ≡ r.2 =
+                  grind only (elements, eq_i, known.hsl32_opt_tail.invariant.3, known.hsl32_opt_tail-test.is, known.len-n.ensures.value) in
+              let er = elem_lane_f32 known.args.r.now i k known.element-r.value eq_i known.element-r.is in
+              let eg = elem_lane_f32 known.args.g.now i k known.element-g.value eq_i known.element-g.is in
+              let eb = elem_lane_f32 known.args.b.now i k known.element-b.value eq_i known.element-b.is in
+              ( grind_qf only (ap canonicalize hh, known.rgb_to_hsl_f32_scalar_opt-h.ensures.h, er, eg, eb)
+              , grind_qf only (ap canonicalize hs, known.rgb_to_hsl_f32_scalar_opt-h.ensures.s, er, eg, eb)
+              , grind_qf only (ap canonicalize hl, known.rgb_to_hsl_f32_scalar_opt-h.ensures.l, er, eg, eb)
+              )
+        ]
+    )
+
+pub rgb_to_hsv_f64_batch_opt-hsv64_opt_tail-preserved {𝓁} : needs.rgb_to_hsv_f64_batch_opt-hsv64_opt_tail-preserved-goal {𝓁}
+rgb_to_hsv_f64_batch_opt-hsv64_opt_tail-preserved known =
+    let i = known.hsv64_opt_tail.i in
+    let prev = known.hsv64_opt_tail.invariant.4 in
+    let r = known.rgb_to_hsv_f64_scalar_opt-h.result in
+    ( omega
+    , omega (length-set known.hsv64_opt_tail.h_out i r.0)
+    , omega (length-set known.hsv64_opt_tail.s_out i r.1)
+    , omega (length-set known.hsv64_opt_tail.v_out i r.2)
+    , λ k hlt.
+        let c : (k < i) ⊎ (k ≡ i) = omega in
+        elim c [
+          | inl lt_i ↦
+              let p = prev k lt_i in
+              ( grind only (elements, p.0, lt_i)
+              , grind only (elements, p.1, lt_i)
+              , grind only (elements, p.2, lt_i)
+              )
+          | inr eq_i ↦
+              let hh : lane_f64 (set known.hsv64_opt_tail.h_out i r.0) k ≡ r.0 =
+                  grind only (elements, eq_i, known.hsv64_opt_tail.invariant.1, known.hsv64_opt_tail-test.is, known.len-n.ensures.value) in
+              let hs : lane_f64 (set known.hsv64_opt_tail.s_out i r.1) k ≡ r.1 =
+                  grind only (elements, eq_i, known.hsv64_opt_tail.invariant.2, known.hsv64_opt_tail-test.is, known.len-n.ensures.value) in
+              let hv : lane_f64 (set known.hsv64_opt_tail.v_out i r.2) k ≡ r.2 =
+                  grind only (elements, eq_i, known.hsv64_opt_tail.invariant.3, known.hsv64_opt_tail-test.is, known.len-n.ensures.value) in
+              let er = elem_lane_f64 known.args.r.now i k known.element-r.value eq_i known.element-r.is in
+              let eg = elem_lane_f64 known.args.g.now i k known.element-g.value eq_i known.element-g.is in
+              let eb = elem_lane_f64 known.args.b.now i k known.element-b.value eq_i known.element-b.is in
+              ( grind_qf only (ap canonicalize hh, known.rgb_to_hsv_f64_scalar_opt-h.ensures.h, er, eg, eb)
+              , grind_qf only (ap canonicalize hs, known.rgb_to_hsv_f64_scalar_opt-h.ensures.s, er, eg, eb)
+              , grind_qf only (hv, known.rgb_to_hsv_f64_scalar_opt-h.ensures.v, er, eg, eb)
+              )
+        ]
+    )
+
+pub rgb_to_hsl_f64_batch_opt-hsl64_opt_tail-preserved {𝓁} : needs.rgb_to_hsl_f64_batch_opt-hsl64_opt_tail-preserved-goal {𝓁}
+rgb_to_hsl_f64_batch_opt-hsl64_opt_tail-preserved known =
+    let i = known.hsl64_opt_tail.i in
+    let prev = known.hsl64_opt_tail.invariant.4 in
+    let r = known.rgb_to_hsl_f64_scalar_opt-h.result in
+    ( omega
+    , omega (length-set known.hsl64_opt_tail.h_out i r.0)
+    , omega (length-set known.hsl64_opt_tail.s_out i r.1)
+    , omega (length-set known.hsl64_opt_tail.l_out i r.2)
+    , λ k hlt.
+        let c : (k < i) ⊎ (k ≡ i) = omega in
+        elim c [
+          | inl lt_i ↦
+              let p = prev k lt_i in
+              ( grind only (elements, p.0, lt_i)
+              , grind only (elements, p.1, lt_i)
+              , grind only (elements, p.2, lt_i)
+              )
+          | inr eq_i ↦
+              let hh : lane_f64 (set known.hsl64_opt_tail.h_out i r.0) k ≡ r.0 =
+                  grind only (elements, eq_i, known.hsl64_opt_tail.invariant.1, known.hsl64_opt_tail-test.is, known.len-n.ensures.value) in
+              let hs : lane_f64 (set known.hsl64_opt_tail.s_out i r.1) k ≡ r.1 =
+                  grind only (elements, eq_i, known.hsl64_opt_tail.invariant.2, known.hsl64_opt_tail-test.is, known.len-n.ensures.value) in
+              let hl : lane_f64 (set known.hsl64_opt_tail.l_out i r.2) k ≡ r.2 =
+                  grind only (elements, eq_i, known.hsl64_opt_tail.invariant.3, known.hsl64_opt_tail-test.is, known.len-n.ensures.value) in
+              let er = elem_lane_f64 known.args.r.now i k known.element-r.value eq_i known.element-r.is in
+              let eg = elem_lane_f64 known.args.g.now i k known.element-g.value eq_i known.element-g.is in
+              let eb = elem_lane_f64 known.args.b.now i k known.element-b.value eq_i known.element-b.is in
+              ( grind_qf only (ap canonicalize hh, known.rgb_to_hsl_f64_scalar_opt-h.ensures.h, er, eg, eb)
+              , grind_qf only (ap canonicalize hs, known.rgb_to_hsl_f64_scalar_opt-h.ensures.s, er, eg, eb)
+              , grind_qf only (ap canonicalize hl, known.rgb_to_hsl_f64_scalar_opt-h.ensures.l, er, eg, eb)
+              )
+        ]
+    )
+
+pub rgb_to_hsv_f32_batch_opt-rgb_to_hue_f32x8_opt-vh-requires {𝓁} : needs.rgb_to_hsv_f32_batch_opt-rgb_to_hue_f32x8_opt-vh-requires-goal {𝓁}
+rgb_to_hsv_f32_batch_opt-rgb_to_hue_f32x8_opt-vh-requires known =
+    ( λ l bound. splat_lane_eq 8 zero_f known.splat-vzero.result l known.splat-vzero.ensures.value bound
+    , λ l bound. splat_lane_eq 8 one_f known.splat-vone.result l known.splat-vone.ensures.value bound
+    , λ l bound. splat_lane_eq 8 two_f known.splat-vtwo.result l known.splat-vtwo.ensures.value bound
+    , λ l bound. splat_lane_eq 8 four_f known.splat-vfour.result l known.splat-vfour.ensures.value bound
+    , λ l bound. splat_lane_eq 8 sixth32_f known.splat-vsixth.result l known.splat-vsixth.ensures.value bound
+    )
+
+pub rgb_to_hsl_f32_batch_opt-rgb_to_hue_f32x8_opt-vh-requires {𝓁} : needs.rgb_to_hsl_f32_batch_opt-rgb_to_hue_f32x8_opt-vh-requires-goal {𝓁}
+rgb_to_hsl_f32_batch_opt-rgb_to_hue_f32x8_opt-vh-requires known =
+    ( λ l bound. splat_lane_eq 8 zero_f known.splat-vzero.result l known.splat-vzero.ensures.value bound
+    , λ l bound. splat_lane_eq 8 one_f known.splat-vone.result l known.splat-vone.ensures.value bound
+    , λ l bound. splat_lane_eq 8 two_f known.splat-vtwo.result l known.splat-vtwo.ensures.value bound
+    , λ l bound. splat_lane_eq 8 four_f known.splat-vfour.result l known.splat-vfour.ensures.value bound
+    , λ l bound. splat_lane_eq 8 sixth32_f known.splat-vsixth.result l known.splat-vsixth.ensures.value bound
+    )
+
+-- Project each instruction at an arbitrary lane, then apply the scalar identity.
+pub rgb_to_hue_f32x8_opt-returns {𝓁} : needs.rgb_to_hue_f32x8_opt-returns-goal {𝓁}
+rgb_to_hue_f32x8_opt-returns known l bound =
+    let maxRG = known.max_f32x8.ensures.value l bound in
+    let maxRGB = known.max_f32x8-cmax.ensures.value l bound in
+    let minRG = known.min_f32x8.ensures.value l bound in
+    let minRGB = known.min_f32x8-cmin.ensures.value l bound in
+    let p-sub-delta = simd_f32_op (sub binary32) known.max_f32x8-cmax.result known.min_f32x8-cmin.result known.sub-delta.result l known.sub-delta.ensures.value omega omega in
+    let len_simd_lt-nz = ap length known.simd_lt-nz.ensures.value ∙ length-zip_with flt known.args.vzero known.sub-delta.result in
+    let p-simd_lt-nz = simd_cmp flt known.args.vzero known.sub-delta.result known.simd_lt-nz.result l known.simd_lt-nz.ensures.value omega omega in
+    let p-select-delta_safe = simd_select known.simd_lt-nz.result known.sub-delta.result known.args.vone known.select-delta_safe.result l known.select-delta_safe.ensures.value (omega len_simd_lt-nz) omega omega in
+    let len_simd_eq-is_r = ap length known.simd_eq-is_r.ensures.value ∙ length-zip_with eq known.max_f32x8-cmax.result known.args.r in
+    let p-simd_eq-is_r = simd_cmp eq known.max_f32x8-cmax.result known.args.r known.simd_eq-is_r.result l known.simd_eq-is_r.ensures.value omega omega in
+    let len_simd_eq-is_g = ap length known.simd_eq-is_g.ensures.value ∙ length-zip_with eq known.max_f32x8-cmax.result known.args.g in
+    let p-simd_eq-is_g = simd_cmp eq known.max_f32x8-cmax.result known.args.g known.simd_eq-is_g.result l known.simd_eq-is_g.ensures.value omega omega in
+    let p-sub = simd_f32_op (sub binary32) known.args.g known.args.b known.sub.result l known.sub.ensures.value omega omega in
+    let p-sub-2 = simd_f32_op (sub binary32) known.args.b known.args.r known.sub-2.result l known.sub-2.ensures.value omega omega in
+    let p-sub-3 = simd_f32_op (sub binary32) known.args.r known.args.g known.sub-3.result l known.sub-3.ensures.value omega omega in
+    let p-select = simd_select known.simd_eq-is_g.result known.sub-2.result known.sub-3.result known.select.result l known.select.ensures.value (omega len_simd_eq-is_g) omega omega in
+    let p-select-num = simd_select known.simd_eq-is_r.result known.sub.result known.select.result known.select-num.result l known.select-num.ensures.value (omega len_simd_eq-is_r) omega omega in
+    let p-select-2 = simd_select known.simd_eq-is_g.result known.args.vtwo known.args.vfour known.select-2.result l known.select-2.ensures.value (omega len_simd_eq-is_g) omega omega in
+    let p-select-off = simd_select known.simd_eq-is_r.result known.args.vzero known.select-2.result known.select-off.result l known.select-off.ensures.value (omega len_simd_eq-is_r) omega omega in
+    let p-div = simd_f32_op (div binary32) known.select-num.result known.select-delta_safe.result known.div.result l known.div.ensures.value omega omega in
+    let p-add-h_raw = simd_f32_op (add binary32) known.div.result known.select-off.result known.add-h_raw.result l known.add-h_raw.ensures.value omega omega in
+    let p-mul = simd_f32_op (mul binary32) known.add-h_raw.result known.args.vsixth known.mul.result l known.mul.ensures.value omega omega in
+    let p-select-h = simd_select known.simd_lt-nz.result known.mul.result known.args.vzero known.select-h.result l known.select-h.ensures.value (omega len_simd_lt-nz) omega omega in
+    let p-floor = floor_lane binary32 known.select-h.result known.floor.result l known.floor.ensures.value omega in
+    let p-sub-wrapped = simd_f32_op (sub binary32) known.select-h.result known.floor.result known.sub-wrapped.result l known.sub-wrapped.ensures.value omega omega in
+    let equiv = rgb_to_hue_factored_eq_base binary32 11184811 (negsuc 25)
+          (lane_f32 known.args.r l) (lane_f32 known.args.g l) (lane_f32 known.args.b l) in
+    ( grind only (canon, canon_cond, cond_canon_l, to_whole-canon, equiv, maxRG, maxRGB, minRG, minRGB,
+          known.requires.0 l bound, known.requires.1 l bound, known.requires.2 l bound, known.requires.3 l bound, known.requires.4 l bound,
+          p-sub-delta, p-simd_lt-nz, p-select-delta_safe, p-simd_eq-is_r, p-simd_eq-is_g, p-sub, p-sub-2, p-sub-3, p-select, p-select-num, p-select-2, p-select-off, p-div, p-add-h_raw, p-mul, p-select-h, p-floor, p-sub-wrapped)
+    , grind_qf only (maxRG, maxRGB)
+    , grind_qf only (minRG, minRGB)
+    )
+
+pub rgb_to_hsv_f32_batch_opt-hsv32_opt_main-preserved {𝓁} : needs.rgb_to_hsv_f32_batch_opt-hsv32_opt_main-preserved-goal {𝓁}
+rgb_to_hsv_f32_batch_opt-hsv32_opt_main-preserved known =
+    let i = known.hsv32_opt_main.i in
+    ( omega, omega, omega, omega
+    , λ k hk.
+        let split : (k < i) ⊎ (i ≤ k) = omega in
+        elim split [
+          | inl before ↦
+              let prev = known.hsv32_opt_main.invariant.4 k before in
+              ( grind_qf only (prev.0, known.store_f32x8.ensures.before k before)
+              , grind_qf only (prev.1, known.store_f32x8-2.ensures.before k before)
+              , grind_qf only (prev.2, known.store_f32x8-3.ensures.before k before)
+              )
+          | inr after ↦
+              -- The new output index belongs to the packet just stored.
+              let l = k - i in
+              let bound : l < 8 = omega in
+              let index : i + l ≡ k = omega in
+              let rgb = known.rgb_to_hue_f32x8_opt-vh.ensures.value l bound in
+              let er = known.load_f32x8-vr.ensures.value l bound in
+              let eg = known.load_f32x8-vg.ensures.value l bound in
+              let eb = known.load_f32x8-vb.ensures.value l bound in
+              let czero = splat_lane_eq 8 zero_f known.splat-vzero.result l known.splat-vzero.ensures.value bound in
+              let cone = splat_lane_eq 8 one_f known.splat-vone.result l known.splat-vone.ensures.value bound in
+              let len_simd_lt-nz = ap length known.simd_lt-nz.ensures.value ∙ length-zip_with flt known.splat-vzero.result known.rgb_to_hue_f32x8_opt-vh.result.1 in
+              let p-simd_lt-nz = simd_cmp flt known.splat-vzero.result known.rgb_to_hue_f32x8_opt-vh.result.1 known.simd_lt-nz.result l known.simd_lt-nz.ensures.value omega omega in
+              let p-select-vcmax_safe = simd_select known.simd_lt-nz.result known.rgb_to_hue_f32x8_opt-vh.result.1 known.splat-vone.result known.select-vcmax_safe.result l known.select-vcmax_safe.ensures.value (omega len_simd_lt-nz) omega omega in
+              let p-sub = simd_f32_op (sub binary32) known.rgb_to_hue_f32x8_opt-vh.result.1 known.rgb_to_hue_f32x8_opt-vh.result.2 known.sub.result l known.sub.ensures.value omega omega in
+              let p-div = simd_f32_op (div binary32) known.sub.result known.select-vcmax_safe.result known.div.result l known.div.ensures.value omega omega in
+              let p-select-vs = simd_select known.simd_lt-nz.result known.div.result known.splat-vzero.result known.select-vs.result l known.select-vs.ensures.value (omega len_simd_lt-nz) omega omega in
+              ( grind_qf only (index, er, eg, eb, rgb.0, known.store_f32x8.ensures.inside l bound)
+              , grind only (canon, canon_cond, cond_canon_l, abs-canon-opt, index, er, eg, eb, rgb.1, rgb.2,
+                    known.store_f32x8-2.ensures.inside l bound, czero, cone, p-simd_lt-nz, p-select-vcmax_safe, p-sub, p-div, p-select-vs)
+              , grind only (index, er, eg, eb, rgb.1, known.store_f32x8-3.ensures.inside l bound)
+              )
+        ]
+    )
+
+pub rgb_to_hsl_f32_batch_opt-hsl32_opt_main-preserved {𝓁} : needs.rgb_to_hsl_f32_batch_opt-hsl32_opt_main-preserved-goal {𝓁}
+rgb_to_hsl_f32_batch_opt-hsl32_opt_main-preserved known =
+    let i = known.hsl32_opt_main.i in
+    ( omega, omega, omega, omega
+    , λ k hk.
+        let split : (k < i) ⊎ (i ≤ k) = omega in
+        elim split [
+          | inl before ↦
+              let prev = known.hsl32_opt_main.invariant.4 k before in
+              ( grind_qf only (prev.0, known.store_f32x8.ensures.before k before)
+              , grind_qf only (prev.1, known.store_f32x8-2.ensures.before k before)
+              , grind_qf only (prev.2, known.store_f32x8-3.ensures.before k before)
+              )
+          | inr after ↦
+              -- The new output index belongs to the packet just stored.
+              let l = k - i in
+              let bound : l < 8 = omega in
+              let index : i + l ≡ k = omega in
+              let rgb = known.rgb_to_hue_f32x8_opt-vh.ensures.value l bound in
+              let er = known.load_f32x8-vr.ensures.value l bound in
+              let eg = known.load_f32x8-vg.ensures.value l bound in
+              let eb = known.load_f32x8-vb.ensures.value l bound in
+              let czero = splat_lane_eq 8 zero_f known.splat-vzero.result l known.splat-vzero.ensures.value bound in
+              let cone = splat_lane_eq 8 one_f known.splat-vone.result l known.splat-vone.ensures.value bound in
+              let chalf = splat_lane_eq 8 half_f known.splat-vhalf.result l known.splat-vhalf.ensures.value bound in
+              let p-add-vsum = simd_f32_op (add binary32) known.rgb_to_hue_f32x8_opt-vh.result.1 known.rgb_to_hue_f32x8_opt-vh.result.2 known.add-vsum.result l known.add-vsum.ensures.value omega omega in
+              let p-mul-vl = simd_f32_op (mul binary32) known.add-vsum.result known.splat-vhalf.result known.mul-vl.result l known.mul-vl.ensures.value omega omega in
+              let p-sub = simd_f32_op (sub binary32) known.add-vsum.result known.splat-vone.result known.sub.result l known.sub.ensures.value omega omega in
+              let p-abs = simd_abs known.sub.result known.abs.result l known.abs.ensures.value omega in
+              let p-sub-vdenom = simd_f32_op (sub binary32) known.splat-vone.result known.abs.result known.sub-vdenom.result l known.sub-vdenom.ensures.value omega omega in
+              let len_simd_lt-nz = ap length known.simd_lt-nz.ensures.value ∙ length-zip_with flt known.splat-vzero.result known.sub-vdenom.result in
+              let p-simd_lt-nz = simd_cmp flt known.splat-vzero.result known.sub-vdenom.result known.simd_lt-nz.result l known.simd_lt-nz.ensures.value omega omega in
+              let p-select-vdenom_safe = simd_select known.simd_lt-nz.result known.sub-vdenom.result known.splat-vone.result known.select-vdenom_safe.result l known.select-vdenom_safe.ensures.value (omega len_simd_lt-nz) omega omega in
+              let p-sub-2 = simd_f32_op (sub binary32) known.rgb_to_hue_f32x8_opt-vh.result.1 known.rgb_to_hue_f32x8_opt-vh.result.2 known.sub-2.result l known.sub-2.ensures.value omega omega in
+              let p-div = simd_f32_op (div binary32) known.sub-2.result known.select-vdenom_safe.result known.div.result l known.div.ensures.value omega omega in
+              let p-select-vs = simd_select known.simd_lt-nz.result known.div.result known.splat-vzero.result known.select-vs.result l known.select-vs.ensures.value (omega len_simd_lt-nz) omega omega in
+              ( grind_qf only (index, er, eg, eb, rgb.0, known.store_f32x8.ensures.inside l bound)
+              , grind only (canon, canon_cond, cond_canon_l, abs-canon-opt, index, er, eg, eb, rgb.1, rgb.2,
+                    known.store_f32x8-2.ensures.inside l bound, czero, cone, p-add-vsum, p-mul-vl, p-sub, p-abs, p-sub-vdenom, p-simd_lt-nz, p-select-vdenom_safe, p-sub-2, p-div, p-select-vs)
+              , grind only (index, er, eg, eb, canon, rgb.1, rgb.2, chalf, p-add-vsum, p-mul-vl, known.store_f32x8-3.ensures.inside l bound)
+              )
+        ]
+    )
+
+pub rgb_to_hsv_f64_batch_opt-rgb_to_hue_f64x4_opt-vh-requires {𝓁} : needs.rgb_to_hsv_f64_batch_opt-rgb_to_hue_f64x4_opt-vh-requires-goal {𝓁}
+rgb_to_hsv_f64_batch_opt-rgb_to_hue_f64x4_opt-vh-requires known =
+    ( λ l bound. splat_lane_eq 4 zero_f known.splat-vzero.result l known.splat-vzero.ensures.value bound
+    , λ l bound. splat_lane_eq 4 one_f known.splat-vone.result l known.splat-vone.ensures.value bound
+    , λ l bound. splat_lane_eq 4 two_f known.splat-vtwo.result l known.splat-vtwo.ensures.value bound
+    , λ l bound. splat_lane_eq 4 four_f known.splat-vfour.result l known.splat-vfour.ensures.value bound
+    , λ l bound. splat_lane_eq 4 sixth64_f known.splat-vsixth.result l known.splat-vsixth.ensures.value bound
+    )
+
+pub rgb_to_hsl_f64_batch_opt-rgb_to_hue_f64x4_opt-vh-requires {𝓁} : needs.rgb_to_hsl_f64_batch_opt-rgb_to_hue_f64x4_opt-vh-requires-goal {𝓁}
+rgb_to_hsl_f64_batch_opt-rgb_to_hue_f64x4_opt-vh-requires known =
+    ( λ l bound. splat_lane_eq 4 zero_f known.splat-vzero.result l known.splat-vzero.ensures.value bound
+    , λ l bound. splat_lane_eq 4 one_f known.splat-vone.result l known.splat-vone.ensures.value bound
+    , λ l bound. splat_lane_eq 4 two_f known.splat-vtwo.result l known.splat-vtwo.ensures.value bound
+    , λ l bound. splat_lane_eq 4 four_f known.splat-vfour.result l known.splat-vfour.ensures.value bound
+    , λ l bound. splat_lane_eq 4 sixth64_f known.splat-vsixth.result l known.splat-vsixth.ensures.value bound
+    )
+
+-- Project each instruction at an arbitrary lane, then apply the scalar identity.
+pub rgb_to_hue_f64x4_opt-returns {𝓁} : needs.rgb_to_hue_f64x4_opt-returns-goal {𝓁}
+rgb_to_hue_f64x4_opt-returns known l bound =
+    let maxRG = known.max_f64x4.ensures.value l bound in
+    let maxRGB = known.max_f64x4-cmax.ensures.value l bound in
+    let minRG = known.min_f64x4.ensures.value l bound in
+    let minRGB = known.min_f64x4-cmin.ensures.value l bound in
+    let p-sub-delta = simd_op64 (sub binary64) known.max_f64x4-cmax.result known.min_f64x4-cmin.result known.sub-delta.result l known.sub-delta.ensures.value omega omega in
+    let len_simd_lt-nz = ap length known.simd_lt-nz.ensures.value ∙ length-zip_with flt known.args.vzero known.sub-delta.result in
+    let p-simd_lt-nz = simd_cmp64 flt known.args.vzero known.sub-delta.result known.simd_lt-nz.result l known.simd_lt-nz.ensures.value omega omega in
+    let p-select-delta_safe = simd_select64 known.simd_lt-nz.result known.sub-delta.result known.args.vone known.select-delta_safe.result l known.select-delta_safe.ensures.value (omega len_simd_lt-nz) omega omega in
+    let len_simd_eq-is_r = ap length known.simd_eq-is_r.ensures.value ∙ length-zip_with eq known.max_f64x4-cmax.result known.args.r in
+    let p-simd_eq-is_r = simd_cmp64 eq known.max_f64x4-cmax.result known.args.r known.simd_eq-is_r.result l known.simd_eq-is_r.ensures.value omega omega in
+    let len_simd_eq-is_g = ap length known.simd_eq-is_g.ensures.value ∙ length-zip_with eq known.max_f64x4-cmax.result known.args.g in
+    let p-simd_eq-is_g = simd_cmp64 eq known.max_f64x4-cmax.result known.args.g known.simd_eq-is_g.result l known.simd_eq-is_g.ensures.value omega omega in
+    let p-sub = simd_op64 (sub binary64) known.args.g known.args.b known.sub.result l known.sub.ensures.value omega omega in
+    let p-sub-2 = simd_op64 (sub binary64) known.args.b known.args.r known.sub-2.result l known.sub-2.ensures.value omega omega in
+    let p-sub-3 = simd_op64 (sub binary64) known.args.r known.args.g known.sub-3.result l known.sub-3.ensures.value omega omega in
+    let p-select = simd_select64 known.simd_eq-is_g.result known.sub-2.result known.sub-3.result known.select.result l known.select.ensures.value (omega len_simd_eq-is_g) omega omega in
+    let p-select-num = simd_select64 known.simd_eq-is_r.result known.sub.result known.select.result known.select-num.result l known.select-num.ensures.value (omega len_simd_eq-is_r) omega omega in
+    let p-select-2 = simd_select64 known.simd_eq-is_g.result known.args.vtwo known.args.vfour known.select-2.result l known.select-2.ensures.value (omega len_simd_eq-is_g) omega omega in
+    let p-select-off = simd_select64 known.simd_eq-is_r.result known.args.vzero known.select-2.result known.select-off.result l known.select-off.ensures.value (omega len_simd_eq-is_r) omega omega in
+    let p-div = simd_op64 (div binary64) known.select-num.result known.select-delta_safe.result known.div.result l known.div.ensures.value omega omega in
+    let p-add-h_raw = simd_op64 (add binary64) known.div.result known.select-off.result known.add-h_raw.result l known.add-h_raw.ensures.value omega omega in
+    let p-mul = simd_op64 (mul binary64) known.add-h_raw.result known.args.vsixth known.mul.result l known.mul.ensures.value omega omega in
+    let p-select-h = simd_select64 known.simd_lt-nz.result known.mul.result known.args.vzero known.select-h.result l known.select-h.ensures.value (omega len_simd_lt-nz) omega omega in
+    let p-floor = simd_floor64 known.select-h.result known.floor.result l known.floor.ensures.value omega in
+    let p-sub-wrapped = simd_op64 (sub binary64) known.select-h.result known.floor.result known.sub-wrapped.result l known.sub-wrapped.ensures.value omega omega in
+    let equiv = rgb_to_hue_factored_eq_base binary64 6004799503160661 (negsuc 54)
+          (lane_f64 known.args.r l) (lane_f64 known.args.g l) (lane_f64 known.args.b l) in
+    ( grind only (canon, canon_cond, cond_canon_l, to_whole-canon, equiv, maxRG, maxRGB, minRG, minRGB,
+          known.requires.0 l bound, known.requires.1 l bound, known.requires.2 l bound, known.requires.3 l bound, known.requires.4 l bound,
+          p-sub-delta, p-simd_lt-nz, p-select-delta_safe, p-simd_eq-is_r, p-simd_eq-is_g, p-sub, p-sub-2, p-sub-3, p-select, p-select-num, p-select-2, p-select-off, p-div, p-add-h_raw, p-mul, p-select-h, p-floor, p-sub-wrapped)
+    , grind_qf only (maxRG, maxRGB)
+    , grind_qf only (minRG, minRGB)
+    )
+
+pub rgb_to_hsv_f64_batch_opt-hsv64_opt_main-preserved {𝓁} : needs.rgb_to_hsv_f64_batch_opt-hsv64_opt_main-preserved-goal {𝓁}
+rgb_to_hsv_f64_batch_opt-hsv64_opt_main-preserved known =
+    let i = known.hsv64_opt_main.i in
+    ( omega, omega, omega, omega
+    , λ k hk.
+        let split : (k < i) ⊎ (i ≤ k) = omega in
+        elim split [
+          | inl before ↦
+              let prev = known.hsv64_opt_main.invariant.4 k before in
+              ( grind_qf only (prev.0, known.store_f64x4.ensures.before k before)
+              , grind_qf only (prev.1, known.store_f64x4-2.ensures.before k before)
+              , grind_qf only (prev.2, known.store_f64x4-3.ensures.before k before)
+              )
+          | inr after ↦
+              -- The new output index belongs to the packet just stored.
+              let l = k - i in
+              let bound : l < 4 = omega in
+              let index : i + l ≡ k = omega in
+              let rgb = known.rgb_to_hue_f64x4_opt-vh.ensures.value l bound in
+              let er = known.load_f64x4-vr.ensures.value l bound in
+              let eg = known.load_f64x4-vg.ensures.value l bound in
+              let eb = known.load_f64x4-vb.ensures.value l bound in
+              let czero = splat_lane_eq 4 zero_f known.splat-vzero.result l known.splat-vzero.ensures.value bound in
+              let cone = splat_lane_eq 4 one_f known.splat-vone.result l known.splat-vone.ensures.value bound in
+              let len_simd_lt-nz = ap length known.simd_lt-nz.ensures.value ∙ length-zip_with flt known.splat-vzero.result known.rgb_to_hue_f64x4_opt-vh.result.1 in
+              let p-simd_lt-nz = simd_cmp64 flt known.splat-vzero.result known.rgb_to_hue_f64x4_opt-vh.result.1 known.simd_lt-nz.result l known.simd_lt-nz.ensures.value omega omega in
+              let p-select-vcmax_safe = simd_select64 known.simd_lt-nz.result known.rgb_to_hue_f64x4_opt-vh.result.1 known.splat-vone.result known.select-vcmax_safe.result l known.select-vcmax_safe.ensures.value (omega len_simd_lt-nz) omega omega in
+              let p-sub = simd_op64 (sub binary64) known.rgb_to_hue_f64x4_opt-vh.result.1 known.rgb_to_hue_f64x4_opt-vh.result.2 known.sub.result l known.sub.ensures.value omega omega in
+              let p-div = simd_op64 (div binary64) known.sub.result known.select-vcmax_safe.result known.div.result l known.div.ensures.value omega omega in
+              let p-select-vs = simd_select64 known.simd_lt-nz.result known.div.result known.splat-vzero.result known.select-vs.result l known.select-vs.ensures.value (omega len_simd_lt-nz) omega omega in
+              ( grind_qf only (index, er, eg, eb, rgb.0, known.store_f64x4.ensures.inside l bound)
+              , grind only (canon, canon_cond, cond_canon_l, abs-canon-opt, index, er, eg, eb, rgb.1, rgb.2,
+                    known.store_f64x4-2.ensures.inside l bound, czero, cone, p-simd_lt-nz, p-select-vcmax_safe, p-sub, p-div, p-select-vs)
+              , grind only (index, er, eg, eb, rgb.1, known.store_f64x4-3.ensures.inside l bound)
+              )
+        ]
+    )
+
+pub rgb_to_hsl_f64_batch_opt-hsl64_opt_main-preserved {𝓁} : needs.rgb_to_hsl_f64_batch_opt-hsl64_opt_main-preserved-goal {𝓁}
+rgb_to_hsl_f64_batch_opt-hsl64_opt_main-preserved known =
+    let i = known.hsl64_opt_main.i in
+    ( omega, omega, omega, omega
+    , λ k hk.
+        let split : (k < i) ⊎ (i ≤ k) = omega in
+        elim split [
+          | inl before ↦
+              let prev = known.hsl64_opt_main.invariant.4 k before in
+              ( grind_qf only (prev.0, known.store_f64x4.ensures.before k before)
+              , grind_qf only (prev.1, known.store_f64x4-2.ensures.before k before)
+              , grind_qf only (prev.2, known.store_f64x4-3.ensures.before k before)
+              )
+          | inr after ↦
+              -- The new output index belongs to the packet just stored.
+              let l = k - i in
+              let bound : l < 4 = omega in
+              let index : i + l ≡ k = omega in
+              let rgb = known.rgb_to_hue_f64x4_opt-vh.ensures.value l bound in
+              let er = known.load_f64x4-vr.ensures.value l bound in
+              let eg = known.load_f64x4-vg.ensures.value l bound in
+              let eb = known.load_f64x4-vb.ensures.value l bound in
+              let czero = splat_lane_eq 4 zero_f known.splat-vzero.result l known.splat-vzero.ensures.value bound in
+              let cone = splat_lane_eq 4 one_f known.splat-vone.result l known.splat-vone.ensures.value bound in
+              let chalf = splat_lane_eq 4 half_f known.splat-vhalf.result l known.splat-vhalf.ensures.value bound in
+              let p-add-vsum = simd_op64 (add binary64) known.rgb_to_hue_f64x4_opt-vh.result.1 known.rgb_to_hue_f64x4_opt-vh.result.2 known.add-vsum.result l known.add-vsum.ensures.value omega omega in
+              let p-mul-vl = simd_op64 (mul binary64) known.add-vsum.result known.splat-vhalf.result known.mul-vl.result l known.mul-vl.ensures.value omega omega in
+              let p-sub = simd_op64 (sub binary64) known.add-vsum.result known.splat-vone.result known.sub.result l known.sub.ensures.value omega omega in
+              let p-abs = simd_abs64 known.sub.result known.abs.result l known.abs.ensures.value omega in
+              let p-sub-vdenom = simd_op64 (sub binary64) known.splat-vone.result known.abs.result known.sub-vdenom.result l known.sub-vdenom.ensures.value omega omega in
+              let len_simd_lt-nz = ap length known.simd_lt-nz.ensures.value ∙ length-zip_with flt known.splat-vzero.result known.sub-vdenom.result in
+              let p-simd_lt-nz = simd_cmp64 flt known.splat-vzero.result known.sub-vdenom.result known.simd_lt-nz.result l known.simd_lt-nz.ensures.value omega omega in
+              let p-select-vdenom_safe = simd_select64 known.simd_lt-nz.result known.sub-vdenom.result known.splat-vone.result known.select-vdenom_safe.result l known.select-vdenom_safe.ensures.value (omega len_simd_lt-nz) omega omega in
+              let p-sub-2 = simd_op64 (sub binary64) known.rgb_to_hue_f64x4_opt-vh.result.1 known.rgb_to_hue_f64x4_opt-vh.result.2 known.sub-2.result l known.sub-2.ensures.value omega omega in
+              let p-div = simd_op64 (div binary64) known.sub-2.result known.select-vdenom_safe.result known.div.result l known.div.ensures.value omega omega in
+              let p-select-vs = simd_select64 known.simd_lt-nz.result known.div.result known.splat-vzero.result known.select-vs.result l known.select-vs.ensures.value (omega len_simd_lt-nz) omega omega in
+              ( grind_qf only (index, er, eg, eb, rgb.0, known.store_f64x4.ensures.inside l bound)
+              , grind only (canon, canon_cond, cond_canon_l, abs-canon-opt, index, er, eg, eb, rgb.1, rgb.2,
+                    known.store_f64x4-2.ensures.inside l bound, czero, cone, p-add-vsum, p-mul-vl, p-sub, p-abs, p-sub-vdenom, p-simd_lt-nz, p-select-vdenom_safe, p-sub-2, p-div, p-select-vs)
+              , grind only (index, er, eg, eb, canon, rgb.1, rgb.2, chalf, p-add-vsum, p-mul-vl, known.store_f64x4-3.ensures.inside l bound)
+              )
+        ]
+    )

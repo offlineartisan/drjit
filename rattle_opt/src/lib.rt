@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: BSD-3-Clause
+#![targets("x86_64-linux")]
+#![total]
+
+//! C ABI FFI bridge exporting paired proved `base` and `opt` Dr.Jit RGB -> HSV / HSL
+//! batch kernels (`libdrjit_rattle.so`).
+
+use drjit_base::{
+    rgb_to_hsl_f32_batch_base, rgb_to_hsl_f64_batch_base, rgb_to_hsv_f32_batch_base,
+    rgb_to_hsv_f64_batch_base,
+};
+use drjit_opt::{
+    rgb_to_hsl_f32_batch_opt, rgb_to_hsl_f64_batch_opt, rgb_to_hsv_f32_batch_opt,
+    rgb_to_hsv_f64_batch_opt,
+};
+
+#[unsafe(no_mangle)]
+pub extern "C" fn drjit_rattle_rgb_to_hsv_f32_base(
+    r: &[f32], g: &[f32], b: &[f32],
+    h_out: &mut [f32], s_out: &mut [f32], v_out: &mut [f32],
+) -> i32 {
+    let n = r.len();
+    if g.len() != n || b.len() != n || h_out.len() != n || s_out.len() != n || v_out.len() != n {
+        return -1;
+    }
+    rgb_to_hsv_f32_batch_base(r, g, b, h_out, s_out, v_out);
+    0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn drjit_rattle_rgb_to_hsv_f32_opt(
+    r: &[f32], g: &[f32], b: &[f32],
+    h_out: &mut [f32], s_out: &mut [f32], v_out: &mut [f32],
+) -> i32 {
+    let n = r.len();
+    if g.len() != n || b.len() != n || h_out.len() != n || s_out.len() != n || v_out.len() != n {
+        return -1;
+    }
+    rgb_to_hsv_f32_batch_opt(r, g, b, h_out, s_out, v_out);
+    0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn drjit_rattle_rgb_to_hsl_f32_base(
+    r: &[f32], g: &[f32], b: &[f32],
+    h_out: &mut [f32], s_out: &mut [f32], l_out: &mut [f32],
+) -> i32 {
+    let n = r.len();
+    if g.len() != n || b.len() != n || h_out.len() != n || s_out.len() != n || l_out.len() != n {
+        return -1;
+    }
+    rgb_to_hsl_f32_batch_base(r, g, b, h_out, s_out, l_out);
+    0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn drjit_rattle_rgb_to_hsl_f32_opt(
+    r: &[f32], g: &[f32], b: &[f32],
+    h_out: &mut [f32], s_out: &mut [f32], l_out: &mut [f32],
+) -> i32 {
+    let n = r.len();
+    if g.len() != n || b.len() != n || h_out.len() != n || s_out.len() != n || l_out.len() != n {
+        return -1;
+    }
+    rgb_to_hsl_f32_batch_opt(r, g, b, h_out, s_out, l_out);
+    0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn drjit_rattle_rgb_to_hsv_f64_base(
+    r: &[f64], g: &[f64], b: &[f64],
+    h_out: &mut [f64], s_out: &mut [f64], v_out: &mut [f64],
+) -> i32 {
+    let n = r.len();
+    if g.len() != n || b.len() != n || h_out.len() != n || s_out.len() != n || v_out.len() != n {
+        return -1;
+    }
+    rgb_to_hsv_f64_batch_base(r, g, b, h_out, s_out, v_out);
+    0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn drjit_rattle_rgb_to_hsv_f64_opt(
+    r: &[f64], g: &[f64], b: &[f64],
+    h_out: &mut [f64], s_out: &mut [f64], v_out: &mut [f64],
+) -> i32 {
+    let n = r.len();
+    if g.len() != n || b.len() != n || h_out.len() != n || s_out.len() != n || v_out.len() != n {
+        return -1;
+    }
+    rgb_to_hsv_f64_batch_opt(r, g, b, h_out, s_out, v_out);
+    0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn drjit_rattle_rgb_to_hsl_f64_base(
+    r: &[f64], g: &[f64], b: &[f64],
+    h_out: &mut [f64], s_out: &mut [f64], l_out: &mut [f64],
+) -> i32 {
+    let n = r.len();
+    if g.len() != n || b.len() != n || h_out.len() != n || s_out.len() != n || l_out.len() != n {
+        return -1;
+    }
+    rgb_to_hsl_f64_batch_base(r, g, b, h_out, s_out, l_out);
+    0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn drjit_rattle_rgb_to_hsl_f64_opt(
+    r: &[f64], g: &[f64], b: &[f64],
+    h_out: &mut [f64], s_out: &mut [f64], l_out: &mut [f64],
+) -> i32 {
+    let n = r.len();
+    if g.len() != n || b.len() != n || h_out.len() != n || s_out.len() != n || l_out.len() != n {
+        return -1;
+    }
+    rgb_to_hsl_f64_batch_opt(r, g, b, h_out, s_out, l_out);
+    0
+}

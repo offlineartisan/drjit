@@ -1,0 +1,291 @@
+// SPDX-License-Identifier: BSD-3-Clause
+#![targets("x86_64-linux")]
+#![total]
+
+//! Formally proved (`#![total]`, `proved = True`, 0 axioms, 0 `unsafe`) scalar base kernels
+//! modeling upstream `mitsuba-renderer/drjit` (`include/drjit/color.h`: `rgb_to_hue`,
+//! `rgb_to_hsv`, `rgb_to_hsl`) in `f32` and `f64` with the original 3-division hue formula.
+
+use dsp_core::{add32, add64, div32, div64, mul32, mul64, sub32, sub64};
+
+#[inline(always)]
+pub fn max32(a: f32, b: f32) -> f32
+    ensures { result ≡ specs.robust_max_spec a b }
+{
+    if a > b { a } else { b }
+}
+
+#[inline(always)]
+pub fn min32(a: f32, b: f32) -> f32
+    ensures { result ≡ specs.robust_min_spec a b }
+{
+    if a < b { a } else { b }
+}
+
+#[inline(always)]
+pub fn max64(a: f64, b: f64) -> f64
+    ensures { result ≡ specs.robust_max_spec a b }
+{
+    if a > b { a } else { b }
+}
+
+#[inline(always)]
+pub fn min64(a: f64, b: f64) -> f64
+    ensures { result ≡ specs.robust_min_spec a b }
+{
+    if a < b { a } else { b }
+}
+
+#[inline(always)]
+pub fn rgb_to_hue_f32_base(r: f32, g: f32, b: f32) -> (f32, f32, f32)
+    ensures h { specs.canonicalize result.0 ≡ specs.rgb_to_hue32_spec r g b }
+    ensures cmax { result.1 ≡ specs.cmax3_spec r g b }
+    ensures cmin { result.2 ≡ specs.cmin3_spec r g b }
+{
+    let cmax = max32(max32(r, g), b);
+    let cmin = min32(min32(r, g), b);
+    let delta = sub32(cmax, cmin);
+    let nz = delta > 0.0_f32;
+    let delta_safe = if nz { delta } else { 1.0_f32 };
+    let h_r = div32(sub32(g, b), delta_safe);
+    let h_g = add32(2.0_f32, div32(sub32(b, r), delta_safe));
+    let h_b = add32(4.0_f32, div32(sub32(r, g), delta_safe));
+    let h_raw = if cmax == r { h_r } else if cmax == g { h_g } else { h_b };
+    let h = if nz { mul32(h_raw, 0.1666666716337204_f32) } else { 0.0_f32 };
+    let wrapped = sub32(h, h.floor());
+    (wrapped, cmax, cmin)
+}
+
+#[inline(always)]
+pub fn rgb_to_hsv_f32_scalar_base(r: f32, g: f32, b: f32) -> (f32, f32, f32)
+    ensures h { specs.canonicalize result.0 ≡ specs.rgb_to_hue32_spec r g b }
+    ensures s { specs.canonicalize result.1 ≡ specs.canonicalize (specs.rgb_to_hsv_s32_spec r g b) }
+    ensures v { result.2 ≡ specs.cmax3_spec r g b }
+{
+    let (h, cmax, cmin) = rgb_to_hue_f32_base(r, g, b);
+    let nz = cmax > 0.0_f32;
+    let cmax_safe = if nz { cmax } else { 1.0_f32 };
+    let s = if nz { div32(sub32(cmax, cmin), cmax_safe) } else { 0.0_f32 };
+    (h, s, cmax)
+}
+
+#[inline(always)]
+pub fn rgb_to_hsl_f32_scalar_base(r: f32, g: f32, b: f32) -> (f32, f32, f32)
+    ensures h { specs.canonicalize result.0 ≡ specs.rgb_to_hue32_spec r g b }
+    ensures s { specs.canonicalize result.1 ≡ specs.canonicalize (specs.rgb_to_hsl_s32_spec r g b) }
+    ensures l { specs.canonicalize result.2 ≡ specs.rgb_to_hsl_l32_spec r g b }
+{
+    let (h, cmax, cmin) = rgb_to_hue_f32_base(r, g, b);
+    let sum_mm = add32(cmax, cmin);
+    let l = mul32(sum_mm, 0.5_f32);
+    let denom = sub32(1.0_f32, sub32(sum_mm, 1.0_f32).abs());
+    let nz = denom > 0.0_f32;
+    let denom_safe = if nz { denom } else { 1.0_f32 };
+    let s = if nz { div32(sub32(cmax, cmin), denom_safe) } else { 0.0_f32 };
+    (h, s, l)
+}
+
+pub fn rgb_to_hsv_f32_batch_base(
+    r: &[f32], g: &[f32], b: &[f32],
+    h_out: &mut [f32], s_out: &mut [f32], v_out: &mut [f32],
+)
+    requires {
+        (length g.now ≡ length r.now)
+        × (length b.now ≡ length r.now)
+        × (length h_out.old ≡ length r.now)
+        × (length s_out.old ≡ length r.now)
+        × (length v_out.old ≡ length r.now)
+    }
+    ensures len_h { length h_out.new ≡ length r.now }
+    ensures len_s { length s_out.new ≡ length r.now }
+    ensures len_v { length v_out.new ≡ length r.now }
+    ensures elems {
+        (k : ℕ) → k < length r.now →
+            (specs.clane_f32 h_out.new k ≡ specs.rgb_to_hue32_spec (specs.lane_f32 r.now k) (specs.lane_f32 g.now k) (specs.lane_f32 b.now k))
+            × (specs.clane_f32 s_out.new k ≡ specs.canonicalize (specs.rgb_to_hsv_s32_spec (specs.lane_f32 r.now k) (specs.lane_f32 g.now k) (specs.lane_f32 b.now k)))
+            × (specs.lane_f32 v_out.new k ≡ specs.cmax3_spec (specs.lane_f32 r.now k) (specs.lane_f32 g.now k) (specs.lane_f32 b.now k))
+    }
+{
+    let n = r.len();
+    let mut i: usize = 0;
+    'hsv32_base: while i < n {
+        let (h, s, v) = rgb_to_hsv_f32_scalar_base(r[i], g[i], b[i]);
+        h_out[i] = h;
+        s_out[i] = s;
+        v_out[i] = v;
+        i += 1;
+    }
+}
+
+pub fn rgb_to_hsl_f32_batch_base(
+    r: &[f32], g: &[f32], b: &[f32],
+    h_out: &mut [f32], s_out: &mut [f32], l_out: &mut [f32],
+)
+    requires {
+        (length g.now ≡ length r.now)
+        × (length b.now ≡ length r.now)
+        × (length h_out.old ≡ length r.now)
+        × (length s_out.old ≡ length r.now)
+        × (length l_out.old ≡ length r.now)
+    }
+    ensures len_h { length h_out.new ≡ length r.now }
+    ensures len_s { length s_out.new ≡ length r.now }
+    ensures len_l { length l_out.new ≡ length r.now }
+    ensures elems {
+        (k : ℕ) → k < length r.now →
+            (specs.clane_f32 h_out.new k ≡ specs.rgb_to_hue32_spec (specs.lane_f32 r.now k) (specs.lane_f32 g.now k) (specs.lane_f32 b.now k))
+            × (specs.clane_f32 s_out.new k ≡ specs.canonicalize (specs.rgb_to_hsl_s32_spec (specs.lane_f32 r.now k) (specs.lane_f32 g.now k) (specs.lane_f32 b.now k)))
+            × (specs.clane_f32 l_out.new k ≡ specs.rgb_to_hsl_l32_spec (specs.lane_f32 r.now k) (specs.lane_f32 g.now k) (specs.lane_f32 b.now k))
+    }
+{
+    let n = r.len();
+    let mut i: usize = 0;
+    'hsl32_base: while i < n {
+        let (h, s, l) = rgb_to_hsl_f32_scalar_base(r[i], g[i], b[i]);
+        h_out[i] = h;
+        s_out[i] = s;
+        l_out[i] = l;
+        i += 1;
+    }
+}
+
+#[inline(always)]
+pub fn rgb_to_hue_f64_base(r: f64, g: f64, b: f64) -> (f64, f64, f64)
+    ensures h { specs.canonicalize result.0 ≡ specs.rgb_to_hue64_spec r g b }
+    ensures cmax { result.1 ≡ specs.cmax3_spec r g b }
+    ensures cmin { result.2 ≡ specs.cmin3_spec r g b }
+{
+    let cmax = max64(max64(r, g), b);
+    let cmin = min64(min64(r, g), b);
+    let delta = sub64(cmax, cmin);
+    let nz = delta > 0.0_f64;
+    let delta_safe = if nz { delta } else { 1.0_f64 };
+    let h_r = div64(sub64(g, b), delta_safe);
+    let h_g = add64(2.0_f64, div64(sub64(b, r), delta_safe));
+    let h_b = add64(4.0_f64, div64(sub64(r, g), delta_safe));
+    let h_raw = if cmax == r { h_r } else if cmax == g { h_g } else { h_b };
+    let h = if nz { mul64(h_raw, 0.16666666666666666_f64) } else { 0.0_f64 };
+    let wrapped = sub64(h, h.floor());
+    (wrapped, cmax, cmin)
+}
+
+#[inline(always)]
+pub fn rgb_to_hsv_f64_scalar_base(r: f64, g: f64, b: f64) -> (f64, f64, f64)
+    ensures h { specs.canonicalize result.0 ≡ specs.rgb_to_hue64_spec r g b }
+    ensures s { specs.canonicalize result.1 ≡ specs.canonicalize (specs.rgb_to_hsv_s64_spec r g b) }
+    ensures v { result.2 ≡ specs.cmax3_spec r g b }
+{
+    let (h, cmax, cmin) = rgb_to_hue_f64_base(r, g, b);
+    let nz = cmax > 0.0_f64;
+    let cmax_safe = if nz { cmax } else { 1.0_f64 };
+    let s = if nz { div64(sub64(cmax, cmin), cmax_safe) } else { 0.0_f64 };
+    (h, s, cmax)
+}
+
+#[inline(always)]
+pub fn rgb_to_hsl_f64_scalar_base(r: f64, g: f64, b: f64) -> (f64, f64, f64)
+    ensures h { specs.canonicalize result.0 ≡ specs.rgb_to_hue64_spec r g b }
+    ensures s { specs.canonicalize result.1 ≡ specs.canonicalize (specs.rgb_to_hsl_s64_spec r g b) }
+    ensures l { specs.canonicalize result.2 ≡ specs.rgb_to_hsl_l64_spec r g b }
+{
+    let (h, cmax, cmin) = rgb_to_hue_f64_base(r, g, b);
+    let sum_mm = add64(cmax, cmin);
+    let l = mul64(sum_mm, 0.5_f64);
+    let denom = sub64(1.0_f64, sub64(sum_mm, 1.0_f64).abs());
+    let nz = denom > 0.0_f64;
+    let denom_safe = if nz { denom } else { 1.0_f64 };
+    let s = if nz { div64(sub64(cmax, cmin), denom_safe) } else { 0.0_f64 };
+    (h, s, l)
+}
+
+pub fn rgb_to_hsv_f64_batch_base(
+    r: &[f64], g: &[f64], b: &[f64],
+    h_out: &mut [f64], s_out: &mut [f64], v_out: &mut [f64],
+)
+    requires {
+        (length g.now ≡ length r.now)
+        × (length b.now ≡ length r.now)
+        × (length h_out.old ≡ length r.now)
+        × (length s_out.old ≡ length r.now)
+        × (length v_out.old ≡ length r.now)
+    }
+    ensures len_h { length h_out.new ≡ length r.now }
+    ensures len_s { length s_out.new ≡ length r.now }
+    ensures len_v { length v_out.new ≡ length r.now }
+    ensures elems {
+        (k : ℕ) → k < length r.now →
+            (specs.clane_f64 h_out.new k ≡ specs.rgb_to_hue64_spec (specs.lane_f64 r.now k) (specs.lane_f64 g.now k) (specs.lane_f64 b.now k))
+            × (specs.clane_f64 s_out.new k ≡ specs.canonicalize (specs.rgb_to_hsv_s64_spec (specs.lane_f64 r.now k) (specs.lane_f64 g.now k) (specs.lane_f64 b.now k)))
+            × (specs.lane_f64 v_out.new k ≡ specs.cmax3_spec (specs.lane_f64 r.now k) (specs.lane_f64 g.now k) (specs.lane_f64 b.now k))
+    }
+{
+    let n = r.len();
+    let mut i: usize = 0;
+    'hsv64_base: while i < n {
+        let (h, s, v) = rgb_to_hsv_f64_scalar_base(r[i], g[i], b[i]);
+        h_out[i] = h;
+        s_out[i] = s;
+        v_out[i] = v;
+        i += 1;
+    }
+}
+
+pub fn rgb_to_hsl_f64_batch_base(
+    r: &[f64], g: &[f64], b: &[f64],
+    h_out: &mut [f64], s_out: &mut [f64], l_out: &mut [f64],
+)
+    requires {
+        (length g.now ≡ length r.now)
+        × (length b.now ≡ length r.now)
+        × (length h_out.old ≡ length r.now)
+        × (length s_out.old ≡ length r.now)
+        × (length l_out.old ≡ length r.now)
+    }
+    ensures len_h { length h_out.new ≡ length r.now }
+    ensures len_s { length s_out.new ≡ length r.now }
+    ensures len_l { length l_out.new ≡ length r.now }
+    ensures elems {
+        (k : ℕ) → k < length r.now →
+            (specs.clane_f64 h_out.new k ≡ specs.rgb_to_hue64_spec (specs.lane_f64 r.now k) (specs.lane_f64 g.now k) (specs.lane_f64 b.now k))
+            × (specs.clane_f64 s_out.new k ≡ specs.canonicalize (specs.rgb_to_hsl_s64_spec (specs.lane_f64 r.now k) (specs.lane_f64 g.now k) (specs.lane_f64 b.now k)))
+            × (specs.clane_f64 l_out.new k ≡ specs.rgb_to_hsl_l64_spec (specs.lane_f64 r.now k) (specs.lane_f64 g.now k) (specs.lane_f64 b.now k))
+    }
+{
+    let n = r.len();
+    let mut i: usize = 0;
+    'hsl64_base: while i < n {
+        let (h, s, l) = rgb_to_hsl_f64_scalar_base(r[i], g[i], b[i]);
+        h_out[i] = h;
+        s_out[i] = s;
+        l_out[i] = l;
+        i += 1;
+    }
+}
+
+#[test]
+fn test_drjit_base_smoke()
+    panics_only_if { ⊤ }
+{
+    let r = [0.0f32, 1.0, 0.0, 0.0, 0.2, 0.9];
+    let g = [0.0f32, 0.0, 1.0, 0.0, 0.5, 0.1];
+    let b = [0.0f32, 0.0, 0.0, 1.0, 0.8, 0.2];
+    let mut h = [0.0f32; 6];
+    let mut s = [0.0f32; 6];
+    let mut v = [0.0f32; 6];
+    rgb_to_hsv_f32_batch_base(&r, &g, &b, &mut h, &mut s, &mut v);
+    assert_eq!(h[0], 0.0);
+    assert_eq!(s[0], 0.0);
+    assert_eq!(v[0], 0.0);
+    assert_eq!(h[1], 0.0);
+    assert_eq!(s[1], 1.0);
+    assert_eq!(v[1], 1.0);
+    assert_eq!(h[4], 0.5833334);
+    assert_eq!(s[4], 0.75);
+    assert_eq!(v[4], 0.8);
+
+    let mut l = [0.0f32; 6];
+    rgb_to_hsl_f32_batch_base(&r, &g, &b, &mut h, &mut s, &mut l);
+    assert_eq!(l[0], 0.0);
+    assert_eq!(l[1], 0.5);
+    assert_eq!(s[1], 1.0);
+}
